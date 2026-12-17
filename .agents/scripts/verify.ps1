@@ -1,58 +1,184 @@
 # ==============================================================================
 # Antigravity Harness - Verificação Unificada de Qualidade (Windows / Linux / macOS)
-# Executa Design System Gate, análise estática e suíte de testes (-j 1)
+# Executa Design System Gate, dart format, análise estática e suíte de testes (-j 1)
 # ==============================================================================
 
 param(
     [switch]$SkipTests = $false,
     [switch]$SkipLint = $false,
+    [switch]$SkipFormat = $false,
     [string]$AppPath = "."
 )
 
 $ErrorActionPreference = "Stop"
 
+function Get-HarnessYamlLists {
+    param([string]$YamlPath)
+
+    $result = @{
+        design_system_dirs   = @()
+        design_system_ignore = @()
+    }
+    if (-not (Test-Path $YamlPath)) { return $result }
+
+    $currentListKey = ""
+    foreach ($rawLine in (Get-Content -Path $YamlPath -Encoding UTF8)) {
+        $line = ($rawLine -replace '\s+#.*$', '')
+        if ([string]::IsNullOrWhiteSpace($line)) { continue }
+
+        if ($line -match '^\s*(design_system_dirs|design_system_ignore)\s*:\s*(.*)$') {
+            $key = $Matches[1]
+            $val = $Matches[2].Trim()
+            $currentListKey = ""
+
+            if ($val -eq "[]") {
+                $result[$key] = @()
+            }
+            elseif ($val -match '^\[(.*)\]$') {
+                $inner = $Matches[1]
+                $items = @()
+                foreach ($part in ($inner -split ',')) {
+                    $clean = $part.Trim().Trim('"').Trim("'")
+                    if (-not [string]::IsNullOrWhiteSpace($clean)) {
+                        $items += ($clean -replace '\\', '/').TrimStart('./')
+                    }
+                }
+                $result[$key] = $items
+            }
+            elseif ($val -eq "") {
+                $currentListKey = $key
+            }
+        }
+        elseif ($currentListKey -ne "" -and $line -match '^\s+-\s+(.+)$') {
+            $item = $Matches[1].Trim().Trim('"').Trim("'")
+            if (-not [string]::IsNullOrWhiteSpace($item)) {
+                $result[$currentListKey] += ($item -replace '\\', '/').TrimStart('./')
+            }
+        }
+        elseif ($line -match '^\s*[a-zA-Z0-9_]+\s*:') {
+            $currentListKey = ""
+        }
+    }
+
+    return $result
+}
+
+function Test-IsIgnoredPath {
+    param(
+        [string]$RelativePath,
+        [string[]]$IgnoreList
+    )
+    $normRel = ($RelativePath -replace '\\', '/').TrimStart('./')
+    foreach ($entry in $IgnoreList) {
+        $normEntry = ($entry -replace '\\', '/').TrimStart('./').TrimEnd('/')
+        if ([string]::IsNullOrWhiteSpace($normEntry)) { continue }
+        if ($normRel -eq $normEntry -or $normRel.StartsWith("$normEntry/")) {
+            return $true
+        }
+    }
+    return $false
+}
+
 Write-Host "=====================================================" -ForegroundColor Cyan
 Write-Host "  🔍 Verificação de Qualidade do Antigravity Harness " -ForegroundColor Cyan
 Write-Host "=====================================================" -ForegroundColor Cyan
 
+$InitialLocation = (Get-Location).Path
 $targetDir = $AppPath
 if (-not (Test-Path (Join-Path $targetDir "pubspec.yaml")) -and (Test-Path "apps\mobile\pubspec.yaml")) {
     $targetDir = "apps\mobile"
 }
 
+$targetDirAbs = (Resolve-Path $targetDir).Path
+$HarnessYamlPath = $null
+foreach ($candidateYaml in @(
+    (Join-Path $targetDirAbs ".agents\harness.yaml"),
+    (Join-Path $InitialLocation ".agents\harness.yaml"),
+    (Join-Path $PSScriptRoot "..\harness.yaml")
+)) {
+    if (Test-Path $candidateYaml) {
+        $HarnessYamlPath = $candidateYaml
+        break
+    }
+}
+
+$YamlConfig = if ($HarnessYamlPath) { Get-HarnessYamlLists -YamlPath $HarnessYamlPath } else { @{ design_system_dirs = @(); design_system_ignore = @() } }
+
 Push-Location $targetDir
 
 try {
-    # 1. Design System Gate (zero cores literais em lib/features/)
     if (-not $SkipLint) {
-        $featuresDir = Join-Path "." "lib\features"
-        if (Test-Path $featuresDir) {
-            Write-Host "`n[1/3] Executando Design System Gate em $targetDir\lib\features..." -ForegroundColor Yellow
+        # 1. Design System Gate (zero cores literais nos diretórios UI configurados/detectados)
+        $configuredDirs = @()
+        foreach ($d in $YamlConfig.design_system_dirs) {
+            $dWin = ($d -replace '/', '\').TrimEnd('\')
+            if ($dWin -and (Test-Path $dWin)) {
+                $configuredDirs += $dWin
+            }
+        }
+
+        if ($configuredDirs.Count -eq 0) {
+            foreach ($fallbackDir in @("lib\features", "lib\pages", "lib\components", "lib\widgets")) {
+                if (Test-Path $fallbackDir) {
+                    $configuredDirs += $fallbackDir
+                }
+            }
+        }
+
+        if ($configuredDirs.Count -gt 0) {
+            $dirsDisplay = ($configuredDirs | ForEach-Object { $_ -replace '\\', '/' }) -join ", "
+            Write-Host "`n[1/4] Executando Design System Gate em $targetDir ($dirsDisplay)..." -ForegroundColor Yellow
             $violations = @()
-            Get-ChildItem -Path $featuresDir -Filter "*.dart" -Recurse -File | ForEach-Object {
-                $relPath = $_.FullName.Substring((Get-Location).Path.Length + 1) -replace '\\', '/'
-                $lineNum = 0
-                foreach ($line in [System.IO.File]::ReadAllLines($_.FullName)) {
-                    $lineNum++
-                    if ($line -match '^\s*//') { continue }
-                    if ($line -match 'Color\(0x' -or $line -match '\bColors\.(?!transparent\b)[A-Za-z0-9_]+') {
-                        $violations += "${relPath}:${lineNum}: $($line.Trim())"
+            $currentRootLen = (Get-Location).Path.Length + 1
+            $seenFiles = @{}
+
+            foreach ($uiDir in $configuredDirs) {
+                Get-ChildItem -Path $uiDir -Filter "*.dart" -Recurse -File | ForEach-Object {
+                    if ($seenFiles.ContainsKey($_.FullName)) { return }
+                    $seenFiles[$_.FullName] = $true
+
+                    $relPath = $_.FullName.Substring($currentRootLen) -replace '\\', '/'
+                    if (Test-IsIgnoredPath -RelativePath $relPath -IgnoreList $YamlConfig.design_system_ignore) {
+                        return
+                    }
+
+                    $lineNum = 0
+                    foreach ($line in [System.IO.File]::ReadAllLines($_.FullName)) {
+                        $lineNum++
+                        if ($line -match '^\s*//') { continue }
+                        if ($line -match 'Color\(0x' -or $line -match '\bColors\.(?!transparent\b)[A-Za-z0-9_]+') {
+                            $violations += "${relPath}:${lineNum}: $($line.Trim())"
+                        }
                     }
                 }
             }
+
             if ($violations.Count -gt 0) {
-                Write-Host "❌ Violação de Design System em lib/features/:" -ForegroundColor Red
+                Write-Host "❌ Violação de Design System ($dirsDisplay):" -ForegroundColor Red
                 $violations | ForEach-Object { Write-Host "   $_" -ForegroundColor Red }
-                Write-Host "Substitua cores hardcoded (Color(0x...) / Colors.*) pelos tokens semânticos de lib/core/theme/ (_references/brand/DESIGN_SYSTEM.md)." -ForegroundColor Red
+                Write-Host "Substitua cores hardcoded (Color(0x...) / Colors.*) pelos tokens semânticos de lib/core/theme/ (_references/brand/DESIGN_SYSTEM.md) ou adicione em design_system_ignore." -ForegroundColor Red
                 exit 1
             }
-            Write-Host "✔ Design System Gate aprovado (zero cores hardcoded em lib/features/)." -ForegroundColor Green
+            Write-Host "✔ Design System Gate aprovado (zero cores hardcoded em $dirsDisplay)." -ForegroundColor Green
         } else {
-            Write-Host "`n[1/3] Diretório 'lib/features/' não encontrado em $targetDir (pulando Design System Gate)." -ForegroundColor Yellow
+            Write-Host "`n[1/4] Nenhum diretório UI (lib/features, lib/pages, lib/components, lib/widgets) encontrado em $targetDir (pulando Design System Gate)." -ForegroundColor Yellow
         }
 
-        # 2. Análise Estática (Dart Analyzer)
-        Write-Host "`n[2/3] Executando análise estática em $targetDir (dart analyze)..." -ForegroundColor Yellow
+        # 2. Formatação (dart format)
+        if (-not $SkipFormat) {
+            Write-Host "`n[2/4] Verificando formatação em $targetDir (dart format)..." -ForegroundColor Yellow
+            dart format --output=none --set-exit-if-changed .
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "❌ Falha na formatação Dart. Execute 'dart format .' ou use -SkipFormat." -ForegroundColor Red
+                exit $LASTEXITCODE
+            }
+            Write-Host "✔ Formatação Dart alinhada." -ForegroundColor Green
+        } else {
+            Write-Host "`n[2/4] Formatação Dart ignorada (-SkipFormat)." -ForegroundColor DarkGray
+        }
+
+        # 3. Análise Estática (Dart Analyzer)
+        Write-Host "`n[3/4] Executando análise estática em $targetDir (dart analyze)..." -ForegroundColor Yellow
         dart analyze
         if ($LASTEXITCODE -ne 0) {
             Write-Host "❌ Falha na análise estática. Corrija os avisos antes de prosseguir." -ForegroundColor Red
@@ -60,14 +186,15 @@ try {
         }
         Write-Host "✔ Análise estática limpa sem avisos." -ForegroundColor Green
     } else {
-        Write-Host "`n[1/3] Design System Gate ignorado (-SkipLint)." -ForegroundColor DarkGray
-        Write-Host "[2/3] Análise estática ignorada (-SkipLint)." -ForegroundColor DarkGray
+        Write-Host "`n[1/4] Design System Gate ignorado (-SkipLint)." -ForegroundColor DarkGray
+        Write-Host "[2/4] Formatação Dart ignorada (-SkipLint)." -ForegroundColor DarkGray
+        Write-Host "[3/4] Análise estática ignorada (-SkipLint)." -ForegroundColor DarkGray
     }
 
-    # 3. Bateria de Testes com concorrência segura (-j 1 para isolamento SQLite/Windows)
+    # 4. Bateria de Testes com concorrência segura (-j 1 para isolamento SQLite/Windows)
     if (-not $SkipTests) {
         if (Test-Path "test") {
-            Write-Host "`n[3/3] Executando suíte de testes em $targetDir (flutter test -j 1)..." -ForegroundColor Yellow
+            Write-Host "`n[4/4] Executando suíte de testes em $targetDir (flutter test -j 1)..." -ForegroundColor Yellow
             flutter test -j 1
             if ($LASTEXITCODE -ne 0) {
                 Write-Host "❌ Falha nos testes automatizados." -ForegroundColor Red
@@ -75,10 +202,10 @@ try {
             }
             Write-Host "✔ Todos os testes passaram com sucesso!" -ForegroundColor Green
         } else {
-            Write-Host "`n[3/3] Diretório de testes 'test/' não encontrado em $targetDir (pulando testes)." -ForegroundColor Yellow
+            Write-Host "`n[4/4] Diretório de testes 'test/' não encontrado em $targetDir (pulando testes)." -ForegroundColor Yellow
         }
     } else {
-        Write-Host "`n[3/3] Testes ignorados (-SkipTests)." -ForegroundColor DarkGray
+        Write-Host "`n[4/4] Testes ignorados (-SkipTests)." -ForegroundColor DarkGray
     }
 
     Write-Host "`n=====================================================" -ForegroundColor Green

@@ -9,6 +9,7 @@
 
 set -euo pipefail
 
+HARNESS_VERSION="4.0.0"
 PROFILE=""
 TARGET_DIR="$(pwd)"
 REPO="MailsonSilva/antigravity-harness"
@@ -145,14 +146,26 @@ if [ -f "$MANIFEST_PATH" ]; then
 fi
 
 # Backup de arquivos gerenciados existentes
-if [ -f "$TARGET_DIR/GEMINI.md" ] || [ -d "$WORKFLOWS_DIR" ] || [ -f "$AGENTS_DIR/mcp.json" ]; then
+if [ -f "$TARGET_DIR/GEMINI.md" ] || [ -d "$WORKFLOWS_DIR" ] || [ -f "$AGENTS_DIR/mcp.json" ] || [ -f "$AGENTS_DIR/harness.yaml" ] || [ -d "$AGENTS_DIR/rules" ]; then
     BACKUP_DIR="/tmp/harness-backup-$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$BACKUP_DIR/.agents"
     [ -f "$TARGET_DIR/GEMINI.md" ] && cp "$TARGET_DIR/GEMINI.md" "$BACKUP_DIR/GEMINI.md"
     [ -d "$WORKFLOWS_DIR" ] && cp -R "$WORKFLOWS_DIR" "$BACKUP_DIR/.agents/workflows"
     [ -f "$AGENTS_DIR/mcp.json" ] && cp "$AGENTS_DIR/mcp.json" "$BACKUP_DIR/.agents/mcp.json"
+    [ -f "$AGENTS_DIR/harness.yaml" ] && cp "$AGENTS_DIR/harness.yaml" "$BACKUP_DIR/.agents/harness.yaml"
+    [ -d "$AGENTS_DIR/rules" ] && cp -R "$AGENTS_DIR/rules" "$BACKUP_DIR/.agents/rules"
     [ -f "$TARGET_DIR/harness-studio.html" ] && cp "$TARGET_DIR/harness-studio.html" "$BACKUP_DIR/harness-studio.html"
     echo "🛟 Backup criado em: $BACKUP_DIR"
+fi
+
+# Limpar sobras legadas v3 conhecidas antes de instalar v4
+rm -f \
+    "$AGENTS_DIR/rules/global.md" \
+    "$AGENTS_DIR/rules/mobile.md" \
+    "$AGENTS_DIR/rules/web.md" \
+    "$AGENTS_DIR/workflows/dev-cycle.yaml"
+if [ -d "$AGENTS_DIR/rules" ] && [ -z "$(ls -A "$AGENTS_DIR/rules")" ]; then
+    rmdir "$AGENTS_DIR/rules"
 fi
 
 mkdir -p "$AGENTS_DIR" "$WORKFLOWS_DIR" "$SKILLS_DIR" "$SPECS_DIR"
@@ -202,6 +215,7 @@ cat "$CORE_DIR/GEMINI.base.md" > "$TARGET_DIR/GEMINI.md"
 printf "\n---\n\n" >> "$TARGET_DIR/GEMINI.md"
 cat "$SELECTED_PROFILE_DIR/$PROFILE_MD" >> "$TARGET_DIR/GEMINI.md"
 
+RESOLVED_APP_DIR="."
 if [ "$PROFILE_NAME" = "flutter" ]; then
     RESOLVED_APP_DIR="$APP_DIR"
     if [ -z "$RESOLVED_APP_DIR" ]; then
@@ -306,10 +320,20 @@ mcp_entry() {
 {
     printf '{\n  "mcpServers": {\n'
     first_mcp="true"
+    SELECTED_MCP_KEYS=()
     for key in $MCP_KEYS; do
         [ -z "$key" ] && continue
+        already="false"
+        for existing in "${SELECTED_MCP_KEYS[@]:-}"; do
+            if [ "$existing" = "$key" ]; then
+                already="true"
+                break
+            fi
+        done
+        [ "$already" = "true" ] && continue
         entry="$(mcp_entry "$key" || true)"
         [ -z "$entry" ] && continue
+        SELECTED_MCP_KEYS+=("$key")
         if [ "$first_mcp" = "false" ]; then
             printf ',\n'
         fi
@@ -319,17 +343,109 @@ mcp_entry() {
     printf '\n  }\n}\n'
 } > "$AGENTS_DIR/mcp.json"
 
+# Reconstruir SELECTED_MCP_KEYS no shell pai (subshell de redirecionamento nao propaga array)
+SELECTED_MCP_KEYS=()
+for key in $MCP_KEYS; do
+    [ -z "$key" ] && continue
+    already="false"
+    for existing in "${SELECTED_MCP_KEYS[@]:-}"; do
+        if [ "$existing" = "$key" ]; then
+            already="true"
+            break
+        fi
+    done
+    [ "$already" = "true" ] && continue
+    entry="$(mcp_entry "$key" || true)"
+    [ -z "$entry" ] && continue
+    SELECTED_MCP_KEYS+=("$key")
+done
+
+# Gerar/sincronizar .agents/harness.yaml (preservando workspaces customizado)
+HARNESS_YAML_PATH="$AGENTS_DIR/harness.yaml"
+WORKSPACES_BLOCK=""
+if [ -f "$HARNESS_YAML_PATH" ] && grep -q '^workspaces:' "$HARNESS_YAML_PATH" && { grep -q 'design_system_dirs:' "$HARNESS_YAML_PATH" || grep -q 'specs_dir:' "$HARNESS_YAML_PATH"; }; then
+    WORKSPACES_BLOCK="$(awk '
+        { sub(/\r$/, "") }
+        /^workspaces:[[:space:]]*$/ { cap=1; print; next }
+        cap && /^[a-zA-Z0-9_]+:/ { exit }
+        cap { print }
+    ' "$HARNESS_YAML_PATH" | sed -e :a -e '/^[[:space:]]*$/{$d;N;ba' -e '}')"
+fi
+
+if [ -z "$WORKSPACES_BLOCK" ]; then
+    if [ "$PROFILE_NAME" = "flutter" ]; then
+        WS_PATH="./"
+        APP_ABS_PATH="$TARGET_DIR"
+        if [ "$RESOLVED_APP_DIR" != "." ]; then
+            WS_PATH="$RESOLVED_APP_DIR"
+            APP_ABS_PATH="$TARGET_DIR/$RESOLVED_APP_DIR"
+        fi
+        DS_DIRS_LIST=""
+        for cand in "lib/features" "lib/pages" "lib/components" "lib/widgets"; do
+            if [ -d "$APP_ABS_PATH/$cand" ]; then
+                if [ -n "$DS_DIRS_LIST" ]; then
+                    DS_DIRS_LIST="$DS_DIRS_LIST, \"$cand\""
+                else
+                    DS_DIRS_LIST="\"$cand\""
+                fi
+            fi
+        done
+        [ -z "$DS_DIRS_LIST" ] && DS_DIRS_LIST='"lib/features"'
+        WORKSPACES_BLOCK="workspaces:
+  mobile:
+    path: \"$WS_PATH\"
+    design_system_dirs: [$DS_DIRS_LIST]
+    design_system_ignore: []
+    specs_dir: \"_specs\"
+    state_management: \"auto\""
+    else
+        WORKSPACES_BLOCK='workspaces:
+  web:
+    path: "./"
+    specs_dir: "_specs"'
+    fi
+fi
+
+SORTED_SKILLS=()
+if [ "${#MANAGED_SKILLS[@]}" -gt 0 ]; then
+    while IFS= read -r sline; do
+        [ -n "$sline" ] && SORTED_SKILLS+=("$sline")
+    done < <(printf '%s\n' "${MANAGED_SKILLS[@]}" | LC_ALL=C sort -u)
+fi
+
+{
+    printf 'version: "%s"\n' "$HARNESS_VERSION"
+    printf 'profile: "%s"\n' "$PROFILE_NAME"
+    printf '%s\n' "$WORKSPACES_BLOCK"
+    if [ "${#SELECTED_MCP_KEYS[@]}" -eq 0 ]; then
+        printf 'mcp_servers: []\n'
+    else
+        printf 'mcp_servers:\n'
+        for mkey in "${SELECTED_MCP_KEYS[@]}"; do
+            printf '  - %s\n' "$mkey"
+        done
+    fi
+    if [ "${#SORTED_SKILLS[@]}" -eq 0 ]; then
+        printf 'skills: []\n'
+    else
+        printf 'skills:\n'
+        for skey in "${SORTED_SKILLS[@]}"; do
+            printf '  - %s\n' "$skey"
+        done
+    fi
+} > "$HARNESS_YAML_PATH"
+
 # Gravar .agents/.harness-manifest.json
 SKILLS_JSON=""
-for idx in "${!MANAGED_SKILLS[@]}"; do
+for idx in "${!SORTED_SKILLS[@]}"; do
     [ "$idx" -gt 0 ] && SKILLS_JSON+=", "
-    SKILLS_JSON+="\"${MANAGED_SKILLS[$idx]}\""
+    SKILLS_JSON+="\"${SORTED_SKILLS[$idx]}\""
 done
 
 cat > "$MANIFEST_PATH" <<EOF
 {
   "schemaVersion": 1,
-  "harnessVersion": "4.0.0",
+  "harnessVersion": "$HARNESS_VERSION",
   "profile": "$PROFILE_NAME",
   "source": {
     "type": "$SOURCE_TYPE",

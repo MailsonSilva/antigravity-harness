@@ -31,7 +31,7 @@ Preserva `_specs/`, `.agents/PROJECT_BRAIN.md`, `.agents/HARNESS_FEEDBACK.md` e 
 ```
 
 ### Quality Gate Unificado (`verify.ps1` / `verify.sh`)
-Todo projeto instalado recebe `.agents/scripts/verify.ps1` (Windows) e `.agents/scripts/verify.sh` (Linux/macOS/CI), executando `dart analyze` e `flutter test -j 1`:
+Todo projeto instalado recebe `.agents/scripts/verify.ps1` (Windows) e `.agents/scripts/verify.sh` (Linux/macOS/CI), executando Design System Gate (lendo `design_system_dirs` / `design_system_ignore` de `.agents/harness.yaml` com auto-detecção de `lib/features`, `lib/pages`, `lib/components`, `lib/widgets`), `dart format --output=none --set-exit-if-changed .`, `dart analyze` e `flutter test -j 1`:
 ```powershell
 # Windows
 .\.agents\scripts\verify.ps1
@@ -41,7 +41,13 @@ Todo projeto instalado recebe `.agents/scripts/verify.ps1` (Windows) e `.agents/
 ./.agents/scripts/verify.sh
 ```
 
+### Topologia e Isolamento Git (`.agents/harness.yaml` e `.gitignore`)
+- `.agents/harness.yaml` é gerado e sincronizado automaticamente (`version`, `profile`, `mcp_servers`, `skills`), preservando customizações em `workspaces` (`design_system_dirs`, `design_system_ignore`, `specs_dir`, `state_management`).
+- Os instaladores **não** modificam `.gitignore` automaticamente; decida no projeto-alvo se `GEMINI.md` e `.agents/` serão versionados ou mantidos locais no `.gitignore`.
+
 ### Flags úteis
+- **Pular verificação de formatação (`dart format`)** em projetos legados em migração:
+  - PowerShell: `.\.agents\scripts\verify.ps1 -SkipFormat` | Bash: `./.agents/scripts/verify.sh --skip-format`
 - **Ativar MCPs opcionais** (`supabase_mcp`, `google_stitch`, `patrol_mcp`, `graft_ast`, `ai_memory`):
   - PowerShell: `-WithOptionalMcps` | Bash: `--with-optional-mcps`
 - **Monorepo (subpasta do app Flutter):**

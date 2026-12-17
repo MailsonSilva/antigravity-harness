@@ -2,7 +2,7 @@
 
 **Modelo recomendado**: Gemini 4 Carbon (Alta capacidade de raciocínio e síntese).
 **Gatilho**: Início de nova funcionalidade, refatoração de grande porte ou definição de módulo.
-**Saída Obrigatória**: Arquivo `_specs/SPEC.md` validado e aprovado antes de qualquer escrita de código.
+**Saída Obrigatória**: Arquivo `<specs_dir>/SPEC.md` (padrão `_specs/SPEC.md`, configurável em `.agents/harness.yaml` via `specs_dir`) validado e aprovado antes de qualquer escrita de código.
 
 ---
 
@@ -14,11 +14,12 @@ Mapear integralmente os requisitos de negócio, contratos de dados, dependência
 ## 2. Etapas de Execução
 
 ### Passo 1: Inspeção Prévia do Contexto
+- Ler `.agents/harness.yaml` (se existir) para identificar `workspaces`, `specs_dir` (padrão `_specs`), `design_system_dirs` e `state_management`.
 - Ler `.agents/PROJECT_BRAIN.md` (se existir) para respeitar invariantes ativas e padrões depreciados.
 - Verificar `_references/brand/DESIGN_SYSTEM.md` (se a feature envolver UI): confirmar se já está preenchido; se ainda estiver como template, extrair tokens das telas em `_references/screens/` ou preparar perguntas no Passo 2 antes de planejar componentes visuais.
-- Ler arquivos de configuração do projeto (`pubspec.yaml` ou `package.json`).
+- Ler arquivos de configuração do projeto (`pubspec.yaml` ou `package.json`) para detectar a stack real (ex: `Provider`, `Riverpod`, `Bloc`, `Dio`, `http`, `sqflite`, `Supabase`) sem assumir bibliotecas não declaradas.
 - Inspecionar a estrutura existente de diretórios e contratos já estabelecidos.
-- Identificar dependências de persistência (ex: SQLite local, Supabase, API REST).
+- Identificar dependências de persistência (ex: SQLite local, Supabase, API REST, FTP).
 
 ### Passo 2: Entrevista e Alinhamento Técnico (Cirúrgico)
 - Formular no máximo **3 a 5 perguntas diretas** sobre lacunas reais (incluindo definição de paleta/tipografia em `_references/brand/DESIGN_SYSTEM.md` caso ainda seja template, transições de estado, falhas offline/rede, contratos de erro e limites de escopo).

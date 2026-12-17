@@ -35,6 +35,37 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+$HarnessVersion = "4.0.0"
+
+function Extract-WorkspacesBlock {
+    param([string]$YamlPath)
+    if (-not (Test-Path $YamlPath)) { return "" }
+    $raw = Get-Content -Path $YamlPath -Raw -Encoding UTF8
+    if ($raw -notmatch '(?m)^workspaces:\s*$') { return "" }
+    if ($raw -notmatch 'design_system_dirs:' -and $raw -notmatch 'specs_dir:') { return "" }
+
+    $lines = Get-Content -Path $YamlPath -Encoding UTF8
+    $capturing = $false
+    $block = @()
+    foreach ($line in $lines) {
+        if (-not $capturing) {
+            if ($line -match '^workspaces:\s*$') {
+                $capturing = $true
+                $block += $line
+            }
+        }
+        else {
+            if ($line -match '^[a-zA-Z0-9_]+:') {
+                break
+            }
+            $block += $line
+        }
+    }
+    while ($block.Count -gt 0 -and [string]::IsNullOrWhiteSpace($block[$block.Count - 1])) {
+        $block = $block[0..($block.Count - 2)]
+    }
+    return ($block -join "`n")
+}
 
 function Write-Utf8NoBom {
     param([string]$Path, [string]$Content)
@@ -212,7 +243,7 @@ try {
         }
     }
 
-    $BackupCandidates = @("GEMINI.md", ".agents\workflows", ".agents\mcp.json", "harness-studio.html")
+    $BackupCandidates = @("GEMINI.md", ".agents\workflows", ".agents\mcp.json", ".agents\harness.yaml", ".agents\rules", "harness-studio.html")
     $HasExisting = $false
     foreach ($c in $BackupCandidates) {
         if (Test-Path (Join-Path $TargetDir $c)) { $HasExisting = $true; break }
@@ -230,6 +261,24 @@ try {
             }
         }
         Write-Host "🛟 Backup criado em: $BackupDir" -ForegroundColor DarkGray
+    }
+
+    # Limpar sobras legadas v3 conhecidas antes de instalar v4
+    $LegacyV3Files = @(
+        ".agents\rules\global.md",
+        ".agents\rules\mobile.md",
+        ".agents\rules\web.md",
+        ".agents\workflows\dev-cycle.yaml"
+    )
+    foreach ($legacyRel in $LegacyV3Files) {
+        $legacyFull = Join-Path $TargetDir $legacyRel
+        if (Test-Path $legacyFull) {
+            Remove-Item -Path $legacyFull -Force
+        }
+    }
+    $LegacyRulesDir = Join-Path $AgentsDir "rules"
+    if ((Test-Path $LegacyRulesDir) -and (@(Get-ChildItem -Path $LegacyRulesDir -Force).Count -eq 0)) {
+        Remove-Item -Path $LegacyRulesDir -Force
     }
 
     New-Item -ItemType Directory -Path $AgentsDir, $WorkflowsDir, $SkillsDir, $SpecsDir -Force | Out-Null
@@ -284,6 +333,7 @@ try {
     $ProfileMdContent = (Get-Content -Path (Join-Path $SelectedProfileDir $ProfileMd) -Raw -Encoding UTF8).TrimEnd()
     $UnifiedGeminiMd = "$BaseMdContent`n`n---`n`n$ProfileMdContent`n"
 
+    $ResolvedAppDir = "."
     if ($ProfileName -eq "flutter") {
         $ResolvedAppDir = $AppDir
         if ([string]::IsNullOrWhiteSpace($ResolvedAppDir)) {
@@ -303,19 +353,86 @@ try {
 
     # 7. Gerar .agents/mcp.json (MCPs pesados estritamente opt-in)
     $McpCatalog = Get-McpCatalog
-    $SelectedMcps = @{}
+    $SelectedMcps = [ordered]@{}
+    $SelectedMcpKeys = @()
     foreach ($m in $SelectedProfile.mcps_default) {
-        if ($McpCatalog.ContainsKey($m)) { $SelectedMcps[$m] = $McpCatalog[$m] }
+        if ($McpCatalog.ContainsKey($m) -and ($SelectedMcpKeys -notcontains $m)) {
+            $SelectedMcps[$m] = $McpCatalog[$m]
+            $SelectedMcpKeys += $m
+        }
     }
     if ($WithOptionalMcps) {
         foreach ($m in $SelectedProfile.mcps_optional) {
-            if ($McpCatalog.ContainsKey($m)) { $SelectedMcps[$m] = $McpCatalog[$m] }
+            if ($McpCatalog.ContainsKey($m) -and ($SelectedMcpKeys -notcontains $m)) {
+                $SelectedMcps[$m] = $McpCatalog[$m]
+                $SelectedMcpKeys += $m
+            }
         }
     }
     $McpJsonObj = @{ mcpServers = $SelectedMcps }
     $McpJsonPath = Join-Path $AgentsDir "mcp.json"
     Write-Utf8NoBom -Path $McpJsonPath -Content ($McpJsonObj | ConvertTo-Json -Depth 6)
     $ManagedFiles += @{ path = ".agents/mcp.json"; sha256 = (Get-FileSha256 $McpJsonPath) }
+
+    # 7.1 Gerar/sincronizar .agents/harness.yaml (preservando workspaces customizado)
+    $HarnessYamlPath = Join-Path $AgentsDir "harness.yaml"
+    $WorkspacesBlock = Extract-WorkspacesBlock -YamlPath $HarnessYamlPath
+    if ([string]::IsNullOrWhiteSpace($WorkspacesBlock)) {
+        if ($ProfileName -eq "flutter") {
+            $WsPath = if ($ResolvedAppDir -eq ".") { "./" } else { $ResolvedAppDir }
+            $AppAbsPath = if ($ResolvedAppDir -eq ".") { $TargetDir } else { Join-Path $TargetDir $ResolvedAppDir }
+            $DetectedUiDirs = @()
+            foreach ($candidateDir in @("lib/features", "lib/pages", "lib/components", "lib/widgets")) {
+                $candidateAbs = Join-Path $AppAbsPath ($candidateDir -replace '/', '\')
+                if (Test-Path $candidateAbs) {
+                    $DetectedUiDirs += "`"$candidateDir`""
+                }
+            }
+            if ($DetectedUiDirs.Count -eq 0) {
+                $DetectedUiDirs = @('"lib/features"')
+            }
+            $DsDirsInline = "[" + ($DetectedUiDirs -join ", ") + "]"
+            $WorkspacesBlock = @"
+workspaces:
+  mobile:
+    path: "$WsPath"
+    design_system_dirs: $DsDirsInline
+    design_system_ignore: []
+    specs_dir: "_specs"
+    state_management: "auto"
+"@.TrimEnd()
+        }
+        else {
+            $WorkspacesBlock = @"
+workspaces:
+  web:
+    path: "./"
+    specs_dir: "_specs"
+"@.TrimEnd()
+        }
+    }
+
+    $McpYamlSection = if ($SelectedMcpKeys.Count -eq 0) {
+        "mcp_servers: []"
+    } else {
+        "mcp_servers:`n" + (($SelectedMcpKeys | ForEach-Object { "  - $_" }) -join "`n")
+    }
+    $SortedManagedSkills = @($ManagedSkills | Sort-Object)
+    $SkillsYamlSection = if ($SortedManagedSkills.Count -eq 0) {
+        "skills: []"
+    } else {
+        "skills:`n" + (($SortedManagedSkills | ForEach-Object { "  - $_" }) -join "`n")
+    }
+
+    $HarnessYamlContent = @"
+version: "$HarnessVersion"
+profile: "$ProfileName"
+$WorkspacesBlock
+$McpYamlSection
+$SkillsYamlSection
+"@
+    Write-Utf8NoBom -Path $HarnessYamlPath -Content $HarnessYamlContent
+    $ManagedFiles += @{ path = ".agents/harness.yaml"; sha256 = (Get-FileSha256 $HarnessYamlPath) }
 
     # 8. Copiar harness-studio.html, COMANDOS.md e inicializar templates somente se não existirem
     $StudioSource = Join-Path $HarnessRoot "harness-studio.html"
@@ -411,7 +528,7 @@ try {
     # 9. Gravar manifesto .agents/.harness-manifest.json
     $ManifestObj = [ordered]@{
         schemaVersion       = 1
-        harnessVersion      = "4.0.0"
+        harnessVersion      = $HarnessVersion
         profile             = $ProfileName
         source              = [ordered]@{
             type   = $SourceType
@@ -422,7 +539,7 @@ try {
         updatedAt           = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
         optionalMcpsEnabled = [bool]$WithOptionalMcps
         managedFiles        = $ManagedFiles
-        managedSkills       = $ManagedSkills
+        managedSkills       = $SortedManagedSkills
     }
     Write-Utf8NoBom -Path $ManifestPath -Content ($ManifestObj | ConvertTo-Json -Depth 6)
 

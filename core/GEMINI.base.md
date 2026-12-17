@@ -51,3 +51,9 @@ Nenhuma tarefa é considerada concluída sem passar pelo gate de validação:
 2. **Testes Automatizados**: Bateria de testes do escopo com saída 100% verde.
 3. **Build / Compilação**: Verificação de compilação sem falhas antes de devolver a vez ao usuário.
 4. **Anti-Alucinação**: Proibido declarar que testes passaram ou arquivos foram criados sem a execução real de ferramentas.
+
+---
+
+## 5. Governança & Isolamento Git
+- **Specs & Board**: A governança única v4 usa `<specs_dir>/SPEC.md` + `<specs_dir>/board.json` (onde `specs_dir` é configurável em `.agents/harness.yaml`, padrão `_specs`).
+- **Política de `.gitignore`**: Os scripts de instalação (`setup.ps1` / `init.sh`) **não** alteram `.gitignore` automaticamente. Versionar `GEMINI.md` e `.agents/` no repositório ou ignorá-los localmente via `.gitignore` é uma decisão explícita de cada projeto consumidor.

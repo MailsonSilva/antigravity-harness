@@ -9,6 +9,12 @@ Você atua como o avaliador prévio de execução no harness. Seu papel é imped
 
 ## Regras de Triagem
 
+0. **Inspeção Obrigatória de `pubspec.yaml` (Zero Lock-in de Stack):**
+   - Antes de selecionar skills de estado, rede ou BaaS em projetos Flutter existentes/legados, leia o `pubspec.yaml` (e `.agents/harness.yaml`, se presente) para identificar a stack real:
+     - **Estado**: use `flutter-state-riverpod` somente se `riverpod` / `flutter_riverpod` existir no `pubspec.yaml`; para apps com `provider`, `ChangeNotifier`/`AppState` ou `bloc`, use `clean-architecture` + `local-first-data` sem forçar migração.
+     - **Rede**: use `flutter-networking-dio` se `dio` estiver no `pubspec.yaml`; para `http` / FTP / clientes nativos, use `flutter-use-http-package`.
+     - **BaaS**: use `supabase-flutter` somente se `supabase_flutter` estiver no `pubspec.yaml`.
+
 1. **Alterações Elementares (Low Complexity):**
    - Correções simples de sintaxe, ajustes pontuais de tema/widgets, renomeação de variáveis ou adição de tipagens triviais.
    - **Ação:** NÃO ative skills adicionais nem dispare subagentes. Execute diretamente com `edit_file`.
@@ -46,13 +52,15 @@ Ao delegar via `invoke_subagent`, use **sempre** um `TypeName` nativo (`"self"` 
 | Chamadas HTTP simples/pontuais | `self` | `Flutter Network Engineer` | `flutter-use-http-package` |
 | Supabase (auth, RLS, storage) | `self` | `Supabase Flutter Engineer` | `supabase-flutter`, `local-first-data` |
 | Banco local, sync offline | `self` | `Offline-First Data Engineer` | `local-first-data`, `supabase-flutter` |
+| Apps Flutter legados (Provider / AppState / SQLite / FTP) | `self` | `Flutter Legacy Maintainer` | `clean-architecture`, `local-first-data` |
 | Refatorar if-else/JSON/sealed | `self` | `Dart Pattern Matching Engineer` | `dart-use-pattern-matching`, `clean-architecture` |
 | Testes RED (unit/widget) | `self` | `Flutter TDD Tester` | `clean-architecture`, `flutter-add-widget-test` |
 | Testes visuais / Golden Tests | `self` | `Flutter Golden Test Engineer` | `flutter-golden-tests`, `flutter-add-widget-test` |
 | Teste E2E em device | `self` | `Flutter Integration Tester` | `flutter-add-integration-test`, `code-quality-tests` |
 | QA, lint, cobertura, autorreparo | `self` | `Flutter QA & Coverage Validator` | `code-quality-tests`, `dart-collect-coverage` |
 | Observabilidade, crashes e pós-deploy | `self` | `Flutter Observability Engineer` | `flutter-observability`, `harness-evolver` |
-| Release, CI/CD e publicação | `self` | `Flutter Release Engineer` | `flutter-release`, `mobile-cicd`, `store-publishing` |
+| Release, assinatura e CI/CD | `self` | `Flutter Release Engineer` | `flutter-release`, `mobile-cicd` |
+| Publicação em lojas (Play Store / App Store) | `self` | `Flutter Store Publisher` | `store-publishing`, `flutter-release` |
 | Commit semântico | `self` | `Git Release Committer` | (nenhuma — usa `git diff` e pt-BR) |
 
 ## Protocolo de Decisão

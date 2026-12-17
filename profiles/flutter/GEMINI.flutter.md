@@ -47,17 +47,19 @@ Todo ecrã ou componente que consome dados assíncronos deve tratar explicitamen
 
 ## 4. Ergonomia, Design System e UI Mobile (Regra Inegociável)
 - **Fonte Única Visual:** É **obrigatório** ler `_references/brand/DESIGN_SYSTEM.md` antes de criar ou editar qualquer widget ou tela.
-- **Proibição Estrita de Valores Hardcoded em `lib/features/`:** É **estritamente proibido** usar cores literais (`Color(0x...)`, `Colors.blue`, etc., exceto `Colors.transparent`), `TextStyle` com `fontSize`/`fontFamily` hardcoded ou números mágicos de espaçamento/borda diretamente em `lib/features/`. Tudo deve vir de `Theme.of(context)` (`colorScheme`, `textTheme`) ou `ThemeExtension` (`context.tokens` em `lib/core/theme/`).
+- **Proibição Estrita de Valores Hardcoded em UI:** É **estritamente proibido** usar cores literais (`Color(0x...)`, `Colors.blue`, etc., exceto `Colors.transparent`), `TextStyle` com `fontSize`/`fontFamily` hardcoded ou números mágicos de espaçamento/borda nos diretórios configurados em `workspaces.mobile.design_system_dirs` em `.agents/harness.yaml` (padrão `lib/features/`, ou `lib/pages/`, `lib/components/`, `lib/widgets/` quando auto-detectados). Tudo deve vir de `Theme.of(context)` (`colorScheme`, `textTheme`) ou `ThemeExtension` (`context.tokens` em `lib/core/theme/`).
+- **Coexistência Controlada em Projetos Legados/Em Migração:** Paths são relativos a `workspaces.mobile.path` em `.agents/harness.yaml`. Módulos antigos ainda não migrados podem ser listados temporariamente em `workspaces.mobile.design_system_ignore`; todo código novo ou refatorado deve permanecer fora da lista de exclusão e aderir ao `_references/brand/DESIGN_SYSTEM.md`.
 - **Área Mínima de Toque**: Todo elemento interativo deve ter no mínimo **48x48 dp**.
 - **Performance**: Use construtores `const` sempre que o widget não contiver estado mutável.
 
 ---
 
 ## 5. Gatilhos de Skills por Etapa do Ciclo
-- **Camadas & Fluxo**: `clean-architecture` (fronteiras/Result) + `flutter-apply-architecture-best-practices` (Services/Notifiers).
+> **Sem Lock-in de Stack:** Verifique `pubspec.yaml` antes de ativar skills de estado, rede, codegen ou BaaS. Projetos legados com `Provider`/`AppState`, `http`, `sqflite` ou FTP usam `clean-architecture` + `local-first-data` + `flutter-use-http-package` sem exigir migração para `Riverpod`/`Freezed`/`Dio`/`Supabase`.
+- **Camadas & Fluxo**: `clean-architecture` (fronteiras/Result) + `flutter-apply-architecture-best-practices` (Services/Notifiers); `flutter-state-riverpod` apenas quando `riverpod` existir no `pubspec.yaml`.
 - **Design System & UX**: `flutter-design-system` (`lib/core/theme/` e `ThemeExtension`) + `mobile-ux` (4 estados e ergonomia 48dp).
-- **Codegen**: `flutter-code-generation` sempre que usar `freezed`, `json_serializable` ou `@riverpod` (`build_runner`).
-- **Rede**: `flutter-networking-dio` como padrão de produção (interceptors/refresh/retry); `flutter-use-http-package` só para chamadas simples/pontuais.
+- **Codegen**: `flutter-code-generation` apenas quando o projeto usar `freezed`, `json_serializable` ou `@riverpod` (`build_runner`).
+- **Rede & BaaS**: `flutter-networking-dio` quando `dio` estiver no `pubspec.yaml`; `flutter-use-http-package` para `http`/chamadas simples; `supabase-flutter` somente quando `supabase_flutter` estiver instalado.
 - **Ambientes & Secrets**: `flutter-environments-security` para flavors (`dev`, `staging`, `prod`), `--dart-define-from-file` e `.gitignore`.
 - **Qualidade & Regressão Visual**: `flutter-add-widget-test`, `flutter-golden-tests` (contra `_references/screens/`) e `flutter-add-integration-test` (Patrol).
 - **Observabilidade Pós-Deploy**: `flutter-observability` (`FlutterError.onError`, `PlatformDispatcher.instance.onError`, Sentry/Crashlytics e retroalimentação para `PROJECT_BRAIN.md` / `HARNESS_FEEDBACK.md`).
@@ -65,13 +67,13 @@ Todo ecrã ou componente que consome dados assíncronos deve tratar explicitamen
 ---
 
 ## 6. Loop Obrigatório de Verificação (Flutter Gate)
-Antes de finalizar qualquer tarefa ou PR, execute o gate unificado (ou os comandos abaixo):
+Antes de finalizar qualquer tarefa ou PR, execute o gate unificado (que valida Design System Gate em `design_system_dirs`, `dart format --output=none --set-exit-if-changed .`, `dart analyze` e `flutter test -j 1`):
 ```powershell
-# Windows (PowerShell)
+# Windows (PowerShell) — use -SkipFormat apenas se autorizado no escopo legado
 .\.agents\scripts\verify.ps1
 ```
 ```bash
-# Linux / macOS / CI
+# Linux / macOS / CI — use --skip-format apenas se autorizado no escopo legado
 ./.agents/scripts/verify.sh
 ```
-Equivalente manual: `dart format .`, `dart analyze` (0 avisos) e `flutter test -j 1` (100% verde). Proibido concluir tarefas se a análise estática reportar avisos ou se qualquer teste falhar.
+Equivalente manual: `dart format --output=none --set-exit-if-changed .`, `dart analyze` (0 avisos) e `flutter test -j 1` (100% verde). Proibido concluir tarefas se a análise estática reportar avisos ou se qualquer teste falhar.

@@ -2,13 +2,13 @@
 
 **Modelo Coordenador**: Gemini 4 Argon (Orquestrador de execução crítica e resolução de conflitos).
 **Modelos dos Workers**: Gemini 4 Hydrogen (Execução rápida, pontual e paralela).
-**Pré-requisito**: Arquivo `_specs/SPEC.md` aprovado na fase Carbon.
+**Pré-requisito**: Arquivo `_specs/SPEC.md` (ou `<specs_dir>/SPEC.md`, conforme `specs_dir` em `.agents/harness.yaml`) aprovado na fase Carbon.
 
 ---
 
 ## 1. Papel do Orquestrador Argon
-- Ler `_specs/SPEC.md` e extrair as tarefas atômicas (`TASK-01`, `TASK-02`, etc.) e os **Guardrails Negativos (Não Tocar)**.
-- Sincronizar as tarefas extraídas em `_specs/board.json` (`schemaVersion: 1`, `lastModified` ISO-8601, `column: "backlog"`).
+- Ler `<specs_dir>/SPEC.md` (padrão `_specs/SPEC.md`) e extrair as tarefas atômicas (`TASK-01`, `TASK-02`, etc.) e os **Guardrails Negativos (Não Tocar)**.
+- Sincronizar as tarefas extraídas em `<specs_dir>/board.json` (`schemaVersion: 1`, `lastModified` ISO-8601, `column: "backlog"`).
 - Organizar as tarefas em ondas TDD reais baseadas em dependências:
   - **Onda 1 (Base & Contratos)**: Entidades de Domínio, Interfaces de Repositório, Migrations ou Schemas de Dados.
   - **Onda 2 (Fase RED — TDD First)**: Subagentes criam os testes unitários/widget mapeados 1:1 dos critérios da `SPEC.md` e confirmam a falha inicial (mover tarefas para `"red"` em `_specs/board.json`).
@@ -49,9 +49,8 @@ Para cada tarefa elegível da onda atual:
 Após a conclusão dos subagentes de uma onda:
 1. **Revisão de Diffs**: O Argon valida que nenhum worker sobrescreveu contratos ou violou a arquitetura.
 2. **Execução do Verification Loop**:
-   - Rodar análise estática global (`flutter analyze` ou `npm run lint`).
-   - Rodar bateria de testes completa do módulo.
-   - Rodar verificação de build se aplicável.
+   - **Flutter**: executar o gate portável `.agents/scripts/verify.ps1` (Windows) ou `.agents/scripts/verify.sh` (Linux/macOS/CI), cobrindo Design System Gate, `dart format --output=none --set-exit-if-changed .`, `dart analyze` e `flutter test -j 1`.
+   - **Web**: executar `npm run lint` e `npm run build`.
 3. **Resolução de Falhas**:
    - Se houver erro de compilação ou teste vermelho, o Argon intervém diretamente ou despacha um Hydrogen corretivo com o stack trace exato.
 
@@ -59,8 +58,8 @@ Após a conclusão dos subagentes de uma onda:
 
 ## 4. Conclusão da Entrega
 Quando todas as tarefas estiverem verdes e verificadas:
-1. Atualizar o checklist da `_specs/SPEC.md`, mover as tarefas concluídas em `_specs/board.json` para `done` (atualizando `lastModified`) e atualizar o bloco `Último Handoff & Decisões Recentes` em `.agents/PROJECT_BRAIN.md` (substituindo itens obsoletos, sem acumular log infinito).
-2. Se houve retrabalho ou lacuna de instrução durante as ondas, registrar uma sugestão (`Status: pendente`) em `.agents/HARNESS_FEEDBACK.md` para futura promoção ao `antigravity-harness`.
+1. Atualizar o checklist da `<specs_dir>/SPEC.md`, mover as tarefas concluídas em `<specs_dir>/board.json` para `done` (atualizando `lastModified`) e atualizar o bloco `Último Handoff & Decisões Recentes` em `.agents/PROJECT_BRAIN.md` (substituindo itens obsoletos, sem acumular log infinito).
+2. **Retroalimentação Obrigatória (`harness-evolver`)**: Sempre que houver retrabalho, falha repetida no gate ou armadilha recorrente durante as ondas, registrar uma entrada (`Status: pendente`) em `.agents/HARNESS_FEEDBACK.md` (além de atualizar `.agents/PROJECT_BRAIN.md`) para futura promoção ao `antigravity-harness`.
 3. Apresentar ao usuário o relatório final:
    - Arquivos alterados.
    - Evidência dos comandos de teste e lint (código de saída 0).
