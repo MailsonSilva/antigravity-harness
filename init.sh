@@ -9,7 +9,7 @@
 
 set -euo pipefail
 
-HARNESS_VERSION="4.0.0"
+HARNESS_VERSION="4.1.0"
 PROFILE=""
 TARGET_DIR="$(pwd)"
 REPO="MailsonSilva/antigravity-harness"
@@ -247,6 +247,9 @@ fi
 if [ -f "$CORE_DIR/templates/board.json" ] && [ ! -f "$SPECS_DIR/board.json" ]; then
     cp "$CORE_DIR/templates/board.json" "$SPECS_DIR/board.json"
 fi
+if [ -f "$SPECS_DIR/task-board.md" ]; then
+    echo "⚠️ Detectado '_specs/task-board.md' legado (preservado). A governança v4.1 usa '_specs/board.json'; recomenda-se arquivar o arquivo antigo para evitar ambiguidade."
+fi
 if [ -f "$CORE_DIR/templates/PROJECT_BRAIN.md" ] && [ ! -f "$AGENTS_DIR/PROJECT_BRAIN.md" ]; then
     cp "$CORE_DIR/templates/PROJECT_BRAIN.md" "$AGENTS_DIR/PROJECT_BRAIN.md"
 fi
@@ -360,8 +363,28 @@ for key in $MCP_KEYS; do
     SELECTED_MCP_KEYS+=("$key")
 done
 
-# Gerar/sincronizar .agents/harness.yaml (preservando workspaces customizado)
+# Gerar/sincronizar .agents/harness.yaml (preservando workflow e workspaces customizados)
 HARNESS_YAML_PATH="$AGENTS_DIR/harness.yaml"
+WORKFLOW_BLOCK=""
+if [ -f "$HARNESS_YAML_PATH" ] && grep -q '^workflow:' "$HARNESS_YAML_PATH"; then
+    WORKFLOW_BLOCK="$(awk '
+        { sub(/\r$/, "") }
+        /^workflow:[[:space:]]*$/ { cap=1; print; next }
+        cap && /^[a-zA-Z0-9_]+:/ { exit }
+        cap { print }
+    ' "$HARNESS_YAML_PATH" | sed -e :a -e '/^[[:space:]]*$/{$d;N;ba' -e '}')"
+fi
+
+if [ -z "$WORKFLOW_BLOCK" ]; then
+    WORKFLOW_BLOCK='workflow:
+  stop_gate: "always"        # always | medium_and_large | off
+  require_plan: true
+  require_tasks: true
+  independent_qa: true
+  qa_device_check: "auto"    # auto | always | never
+  specs_dir: "_specs"        # ou "docs/specs" (fallback unificado)'
+fi
+
 WORKSPACES_BLOCK=""
 if [ -f "$HARNESS_YAML_PATH" ] && grep -q '^workspaces:' "$HARNESS_YAML_PATH" && { grep -q 'design_system_dirs:' "$HARNESS_YAML_PATH" || grep -q 'specs_dir:' "$HARNESS_YAML_PATH"; }; then
     WORKSPACES_BLOCK="$(awk '
@@ -416,6 +439,7 @@ fi
 {
     printf 'version: "%s"\n' "$HARNESS_VERSION"
     printf 'profile: "%s"\n' "$PROFILE_NAME"
+    printf '%s\n' "$WORKFLOW_BLOCK"
     printf '%s\n' "$WORKSPACES_BLOCK"
     if [ "${#SELECTED_MCP_KEYS[@]}" -eq 0 ]; then
         printf 'mcp_servers: []\n'

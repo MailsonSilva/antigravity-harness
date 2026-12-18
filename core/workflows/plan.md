@@ -1,8 +1,11 @@
 # Workflow: Planejamento Arquitetural (Carbon / SPEC)
 
 **Modelo recomendado**: Gemini 4 Carbon (Alta capacidade de raciocínio e síntese).
-**Gatilho**: Início de nova funcionalidade, refatoração de grande porte ou definição de módulo.
-**Saída Obrigatória**: Arquivo `<specs_dir>/SPEC.md` (padrão `_specs/SPEC.md`, configurável em `.agents/harness.yaml` via `specs_dir`) validado e aprovado antes de qualquer escrita de código.
+**Gatilho**: **Automático por padrão** (`workflow.require_plan: true` em `.agents/harness.yaml`) para qualquer pedido que altere arquivos.
+- **Ajuste pequeno/médio:** apresentar **Micro-Plano inline no chat** (perguntas/premissas, arquivos alvo, Guardrails Negativos, estratégia `RED → GREEN`, plano de QA Independente e pedido explícito de confirmação) sem exigir arquivo longo.
+- **Feature nova / refatoração estrutural:** executar o fluxo completo abaixo com `spec-discovery`.
+
+**Saída Obrigatória (feature/refatoração estrutural)**: Arquivo `<specs_dir>/SPEC.md` (ou arquivo numerado quando `specs_dir` for `docs/specs/`) validado e aprovado antes de qualquer escrita de código. A resolução de `<specs_dir>` deve seguir `workflow.specs_dir` em `.agents/harness.yaml`, com fallback em `workspaces.*.specs_dir` e padrão `_specs`.
 
 ---
 
@@ -14,10 +17,10 @@ Mapear integralmente os requisitos de negócio, contratos de dados, dependência
 ## 2. Etapas de Execução
 
 ### Passo 1: Inspeção Prévia do Contexto
-- Ler `.agents/harness.yaml` (se existir) para identificar `workspaces`, `specs_dir` (padrão `_specs`), `design_system_dirs` e `state_management`.
+- Ler `.agents/harness.yaml` (se existir) para identificar `workflow` (`stop_gate`, `require_plan`, `require_tasks`, `independent_qa`, `qa_device_check`, `specs_dir`), `workspaces`, `design_system_dirs` e `state_management`.
 - Ler `.agents/PROJECT_BRAIN.md` (se existir) para respeitar invariantes ativas e padrões depreciados.
 - Verificar `_references/brand/DESIGN_SYSTEM.md` (se a feature envolver UI): confirmar se já está preenchido; se ainda estiver como template, extrair tokens das telas em `_references/screens/` ou preparar perguntas no Passo 2 antes de planejar componentes visuais.
-- Ler arquivos de configuração do projeto (`pubspec.yaml` ou `package.json`) para detectar a stack real (ex: `Provider`, `Riverpod`, `Bloc`, `Dio`, `http`, `sqflite`, `Supabase`) sem assumir bibliotecas não declaradas.
+- Ler arquivos de configuração do projeto (`pubspec.yaml` ou `package.json`) para detectar a stack real (ex: `Provider`, `Riverpod`, `Bloc`, `Dio`, `http`, `sqflite`, `Supabase`, `integration_test`, `patrol`) sem assumir bibliotecas não declaradas.
 - Inspecionar a estrutura existente de diretórios e contratos já estabelecidos.
 - Identificar dependências de persistência (ex: SQLite local, Supabase, API REST, FTP).
 
@@ -25,7 +28,7 @@ Mapear integralmente os requisitos de negócio, contratos de dados, dependência
 - Formular no máximo **3 a 5 perguntas diretas** sobre lacunas reais (incluindo definição de paleta/tipografia em `_references/brand/DESIGN_SYSTEM.md` caso ainda seja template, transições de estado, falhas offline/rede, contratos de erro e limites de escopo).
 - Propor escolhas padrão para UX, modelos de erro e offline-first caso o usuário não especifique.
 
-### Passo 3: Geração da `_specs/SPEC.md` (Micro-Spec)
+### Passo 3: Geração da `<specs_dir>/SPEC.md` (Micro-Spec)
 Escrever uma **Micro-Spec** enxuta (uma fatia vertical por vez, legível em ~2 minutos) seguindo rigorosamente a estrutura abaixo:
 
 ```markdown
@@ -51,16 +54,17 @@ Escrever uma **Micro-Spec** enxuta (uma fatia vertical por vez, legível em ~2 m
 - [ ] `TASK-01`: [Base/Contratos] - Entidades, interfaces e schemas.
 - [ ] `TASK-02`: [Fase RED] - Testes unitários/widget mapeados 1:1 dos critérios da Seção 6.
 - [ ] `TASK-03`: [Fase GREEN] - Implementação mínima (Data/Presentation) para passar nos testes da `TASK-02`.
+- [ ] `TASK-04`: [QA Independente] - Verificação real no SO por 2º agente limpo antes de `done`.
 
 ## 6. Critérios de Aceitação (Dado / Quando / Então → Teste RED 1:1)
 - Cenários principais de sucesso → `[arquivo_test.dart :: caso]`
 - Cenários de borda (offline, erro de rede, dados vazios) → `[arquivo_test.dart :: caso]`
 
 ## 7. Comandos do Gate de Verificação
+- Comando unificado: `[.\.agents\scripts\verify.ps1 | ./.agents/scripts/verify.sh]`
 - Comando de lint: `[dart analyze | npm run lint]`
 - Comando de testes: `[flutter test <arquivo> | npm test]`
-- Comando de compilação: `[flutter build ... | npm run build]`
 ```
 
 ### Passo 4: Stop Gate (Aprovação Humana)
-Apresentar um resumo executivo da `SPEC.md` ao usuário e aguardar a validação explícita antes de invocar o workflow de orquestração (`orchestrate.md`).
+Apresentar um resumo executivo da `<specs_dir>/SPEC.md` (ou do Micro-Plano inline) ao usuário e aguardar aprovação explícita antes de criar tasks ou invocar `orchestrate.md`.

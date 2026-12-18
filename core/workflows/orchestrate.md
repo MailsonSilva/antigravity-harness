@@ -1,37 +1,44 @@
-# Workflow: Orquestração e Execução Concorrente (Argon / Hydrogen)
+# Workflow: Orquestração e Execução Concorrente (Argon / Hydrogen / QA Independente)
 
 **Modelo Coordenador**: Gemini 4 Argon (Orquestrador de execução crítica e resolução de conflitos).
 **Modelos dos Workers**: Gemini 4 Hydrogen (Execução rápida, pontual e paralela).
-**Pré-requisito**: Arquivo `_specs/SPEC.md` (ou `<specs_dir>/SPEC.md`, conforme `specs_dir` em `.agents/harness.yaml`) aprovado na fase Carbon.
+**Agente Verificador**: `QA Independente` (2º agente limpo, somente verificação no SO real).
+**Pré-requisito**: Plano (Micro-Plano inline ou `<specs_dir>/SPEC.md`) aprovado explicitamente pelo usuário no Stop Gate (`workflow.specs_dir` em `.agents/harness.yaml`, fallback `workspaces.*.specs_dir`, padrão `_specs`).
 
 ---
 
-## 1. Papel do Orquestrador Argon
-- Ler `<specs_dir>/SPEC.md` (padrão `_specs/SPEC.md`) e extrair as tarefas atômicas (`TASK-01`, `TASK-02`, etc.) e os **Guardrails Negativos (Não Tocar)**.
-- Sincronizar as tarefas extraídas em `<specs_dir>/board.json` (`schemaVersion: 1`, `lastModified` ISO-8601, `column: "backlog"`).
-- Organizar as tarefas em ondas TDD reais baseadas em dependências:
-  - **Onda 1 (Base & Contratos)**: Entidades de Domínio, Interfaces de Repositório, Migrations ou Schemas de Dados.
-  - **Onda 2 (Fase RED — TDD First)**: Subagentes criam os testes unitários/widget mapeados 1:1 dos critérios da `SPEC.md` e confirmam a falha inicial (mover tarefas para `"red"` em `_specs/board.json`).
-  - **Onda 3 (Fase GREEN — Implementação Paralela)**: Subagentes implementam Repositórios, Data Sources, Controllers/Notifiers e UI mínima para passar nos testes da Onda 2 (mover tarefas para `"green"` em `_specs/board.json`).
-  - **Onda 4 (Refactor & Gate de Verificação)**: Refatoração limpa, análise estática (`dart analyze` / `npm run lint`), suíte completa de testes e transição para `"review"` / `"done"`.
-- Ao iniciar cada onda, atualizar a coluna correspondente em `_specs/board.json` e o campo `lastModified`.
+## 1. Papel do Orquestrador Argon & Tasks Obrigatórias
+Assim que o plano for aprovado e **antes** da 1ª edição de código:
+1. **Checklist vivo no chat:** inicializar a ferramenta de steps/tasks (ex.: `update_steps`) cobrindo: `Plano aprovado` → `Tasks no board` → `Testes RED` → `Implementação GREEN` → `QA Independente no SO` → `Fechamento`.
+2. **Board persistente (`<specs_dir>/board.json`):** criar/sincronizar as tarefas `TASK-XX` (`schemaVersion: 1`, `lastModified` ISO-8601) com os campos compatíveis com `harness-studio.html`:
+   - `id`: `"TASK-XX"`
+   - `title`: título curto e objetivo
+   - `column`: `"backlog"` → `"red"` → `"green"` → `"review"` → `"done"`
+   - `owner`: `"author"` | `"worker"` | `"qa-independent"`
+   - `qaStatus`: `"pending"` | `"approved"` | `"rejected"` (opcional retrocompatível)
+   - `qaEvidence`: comando executado + exit code (opcional retrocompatível)
+   - `updatedAt`: ISO-8601
+3. **Proibição de salto:** é proibido mover uma task diretamente de `backlog` ou `green` para `done` sem passar por `review` (onde ocorre o QA Independente).
+4. **Ondas TDD baseadas em dependências:**
+   - **Onda 1 (Base & Contratos)**: Entidades de Domínio, Interfaces de Repositório, Migrations ou Schemas de Dados.
+   - **Onda 2 (Fase RED — TDD First)**: Testes unitários/widget mapeados 1:1 dos critérios da SPEC/Micro-Plano e confirmação da falha inicial (mover para `"red"`).
+   - **Onda 3 (Fase GREEN — Implementação Paralela)**: Implementação mínima para passar nos testes da Onda 2 (mover para `"green"` e, ao concluir, para `"review"`).
+   - **Onda 4 (QA Independente no SO Real)**: Despacho obrigatório do 2º agente limpo (`Role: "QA Independente"`, `Workspace: "inherit"`) antes de mover para `"done"`.
 
 ---
 
-## 2. Protocolo de Despacho para Subagentes Hydrogen
+## 2. Protocolo de Despacho para Subagentes Hydrogen (Ondas 1–3)
 
-### Configuração do Despacho
 Para cada tarefa elegível da onda atual:
-1. Invoque um subagente via `invoke_subagent` com `TypeName: "self"` (ou `"research"` para exploração), com `Workspace: "branch"` ou `"inherit"` (se arquivos forem estritamente disjuntos).
+1. Invoque um subagente via `invoke_subagent` com `TypeName: "self"` (ou `"research"` para exploração), com `Workspace: "branch"`/`"share"` ou `"inherit"` (quando arquivos forem estritamente disjuntos).
 2. Forneça um briefing focado:
    ```markdown
    Você é um executor Hydrogen para a tarefa: [TASK-ID: Nome].
    Arquivos alvo:
    - [caminho/do/arquivo_1]
-   - [caminho/do/arquivo_2]
 
    Guardrails Negativos (Não Tocar):
-   - [arquivos/módulos fora de escopo extraídos da SPEC.md]
+   - [arquivos/módulos fora de escopo]
 
    Instruções:
    - Leia `.agents/skills/<skill>/SKILL.md` antes de executar (se aplicável).
@@ -41,26 +48,63 @@ Para cada tarefa elegível da onda atual:
    - Retorne apenas a lista de arquivos criados/modificados e o resultado do teste.
    ```
 
-3. Emita as chamadas de invocação em lote para paralelizar a execução dos workers.
-
 ---
 
-## 3. Consolidação e Gate de Verificação (Argon)
-Após a conclusão dos subagentes de uma onda:
-1. **Revisão de Diffs**: O Argon valida que nenhum worker sobrescreveu contratos ou violou a arquitetura.
-2. **Execução do Verification Loop**:
-   - **Flutter**: executar o gate portável `.agents/scripts/verify.ps1` (Windows) ou `.agents/scripts/verify.sh` (Linux/macOS/CI), cobrindo Design System Gate, `dart format --output=none --set-exit-if-changed .`, `dart analyze` e `flutter test -j 1`.
-   - **Web**: executar `npm run lint` e `npm run build`.
-3. **Resolução de Falhas**:
-   - Se houver erro de compilação ou teste vermelho, o Argon intervém diretamente ou despacha um Hydrogen corretivo com o stack trace exato.
+## 3. Onda 4 — QA Independente no SO Real (Autor ≠ Verificador)
+
+Quando as tarefas estiverem em `review` (e `workflow.independent_qa: true` em `.agents/harness.yaml`), o Argon **deve** despachar um 2º agente limpo via `invoke_subagent`:
+- `TypeName`: `"self"`
+- `Role`: `"QA Independente"`
+- `Workspace`: `"inherit"` (lê exatamente o estado real do workspace após as edições, no mesmo SO do usuário).
+
+### Prompt Canônico do QA Independente
+```markdown
+Você é o agente QA Independente (somente verificação).
+Você está PROIBIDO de editar arquivos de produção em `lib/` ou mascarar testes para fazê-los passar.
+
+Objetivo / Critérios de Aceitação:
+- [Dado / Quando / Então]
+
+Arquivos esperados no escopo:
+- [lista de arquivos]
+
+Guardrails Negativos (Não Tocar):
+- [arquivos/módulos fora de escopo]
+
+Política de device: qa_device_check = [auto | always | never]
+
+Instruções obrigatórias:
+1. Nível 1 (Host OS — Obrigatório):
+   - Windows: execute `.\.agents\scripts\verify.ps1` (com `-SkipFormat` somente se explicitamente autorizado).
+   - Linux/macOS: execute `./.agents/scripts/verify.sh`.
+   - Execute `git status --short` e `git diff --stat` e valide que nenhum Guardrail Negativo foi violado.
+2. Nível 2 (Condicional — Device/AVD):
+   - Somente se `qa_device_check` for `auto` ou `always` e houver mudança crítica de UI/navegação/persistência:
+   - Verifique `pubspec.yaml` antes de exigir `integration_test` ou `patrol`.
+   - Rode `adb devices` / `flutter devices`; se não houver device/AVD conectado em modo `auto`, registre exatamente: "Nível 2 não executado: nenhum device/AVD conectado". Nunca finja execução.
+3. Emita exclusivamente o relatório no formato abaixo.
+
+### Laudo QA Independente
+- **Veredito:** `APROVADO` | `REPROVADO`
+- **SO / Ambiente:** [Windows PowerShell 5.1 / Linux / macOS] | Device/AVD: [id ou "nenhum"]
+- **Comandos executados (com exit code):**
+  - `.\.agents\scripts\verify.ps1` → exit `0`
+  - `git diff --stat` → apenas arquivos no escopo? [SIM/NÃO]
+- **Critérios de Aceitação:**
+  - [Critério 1]: PASS / FAIL — evidência
+- **Violação de Guardrails Negativos:** Nenhuma | [listar arquivos]
+- **Bloqueios / Falhas (se REPROVADO):** stack trace / arquivo:linha / reprodução mínima
+```
+
+### Loop de Retorno e Limite de Segurança
+- Se **`Veredito: APROVADO`**: atualizar `qaStatus: "approved"`, `qaEvidence` (resumo + exit code), `owner: "qa-independent"`, `updatedAt` e mover para `"done"` em `<specs_dir>/board.json`.
+- Se **`Veredito: REPROVADO`**: atualizar `qaStatus: "rejected"`, registrar motivo em `qaEvidence`/`feedback`, **mover a task de `review` de volta para `red`/`green`**, corrigir (ou despachar worker corretivo) e **re-executar um novo agente `QA Independente`**.
+- **Escalonamento obrigatório:** após **2 reprovações consecutivas** na mesma task, pare o loop automático e escale ao usuário com o diagnóstico e os laudos coletados.
 
 ---
 
 ## 4. Conclusão da Entrega
-Quando todas as tarefas estiverem verdes e verificadas:
-1. Atualizar o checklist da `<specs_dir>/SPEC.md`, mover as tarefas concluídas em `<specs_dir>/board.json` para `done` (atualizando `lastModified`) e atualizar o bloco `Último Handoff & Decisões Recentes` em `.agents/PROJECT_BRAIN.md` (substituindo itens obsoletos, sem acumular log infinito).
-2. **Retroalimentação Obrigatória (`harness-evolver`)**: Sempre que houver retrabalho, falha repetida no gate ou armadilha recorrente durante as ondas, registrar uma entrada (`Status: pendente`) em `.agents/HARNESS_FEEDBACK.md` (além de atualizar `.agents/PROJECT_BRAIN.md`) para futura promoção ao `antigravity-harness`.
-3. Apresentar ao usuário o relatório final:
-   - Arquivos alterados.
-   - Evidência dos comandos de teste e lint (código de saída 0).
-   - Próximos passos recomendados.
+Quando todas as tarefas tiverem `Veredito: APROVADO` e estiverem em `done`:
+1. Atualizar o checklist da `<specs_dir>/SPEC.md` (se existir), confirmar `<specs_dir>/board.json` sincronizado (`lastModified`), atualizar o checklist vivo no chat e atualizar `Último Handoff & Decisões Recentes` em `.agents/PROJECT_BRAIN.md`.
+2. **Retroalimentação Obrigatória (`harness-evolver`)**: sempre que houver retrabalho, reprovação de QA ou armadilha recorrente, registrar uma entrada (`Status: pendente`) em `.agents/HARNESS_FEEDBACK.md`.
+3. Apresentar ao usuário o relatório final contendo: arquivos alterados, resumo do `Laudo QA Independente` (exit code 0) e próximos passos.

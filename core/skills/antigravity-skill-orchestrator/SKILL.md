@@ -17,7 +17,7 @@ Você atua como o avaliador prévio de execução no harness. Seu papel é imped
 
 1. **Alterações Elementares (Low Complexity):**
    - Correções simples de sintaxe, ajustes pontuais de tema/widgets, renomeação de variáveis ou adição de tipagens triviais.
-   - **Ação:** NÃO ative skills adicionais nem dispare subagentes. Execute diretamente com `edit_file`.
+   - **Ação:** Dispensa subagentes de execução e `SPEC.md` longa, mas **NÃO** dispensa o **Micro-Plano curto inline + Stop Gate** antes de editar arquivos (exceto quando houver bypass explícito do usuário no próprio prompt para ajuste mecânico/trivial).
 
 2. **Planejamento de Funcionalidade ou Refatoração Estrutural:**
    - Criação de novas features, telas, fluxos de navegação ou integração de fontes de dados.
@@ -58,6 +58,7 @@ Ao delegar via `invoke_subagent`, use **sempre** um `TypeName` nativo (`"self"` 
 | Testes visuais / Golden Tests | `self` | `Flutter Golden Test Engineer` | `flutter-golden-tests`, `flutter-add-widget-test` |
 | Teste E2E em device | `self` | `Flutter Integration Tester` | `flutter-add-integration-test`, `code-quality-tests` |
 | QA, lint, cobertura, autorreparo | `self` | `Flutter QA & Coverage Validator` | `code-quality-tests`, `dart-collect-coverage` |
+| QA Independente no SO Real | `self` | `QA Independente` | `code-quality-tests` |
 | Observabilidade, crashes e pós-deploy | `self` | `Flutter Observability Engineer` | `flutter-observability`, `harness-evolver` |
 | Release, assinatura e CI/CD | `self` | `Flutter Release Engineer` | `flutter-release`, `mobile-cicd` |
 | Publicação em lojas (Play Store / App Store) | `self` | `Flutter Store Publisher` | `store-publishing`, `flutter-release` |

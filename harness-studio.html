@@ -60,7 +60,7 @@
       <div style="width:34px; height:34px; background:linear-gradient(135deg,var(--primary),var(--purple)); border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:800; color:#000;">A²</div>
       <div>
         <h2 style="font-size:0.95rem;">Antigravity Studio</h2>
-        <span style="font-size:0.72rem; color:var(--primary);">v4 · board.json + SPEC.md</span>
+        <span style="font-size:0.72rem; color:var(--primary);">v4.1 · board.json + SPEC.md</span>
       </div>
     </div>
 
@@ -143,6 +143,32 @@
       <div class="form-group">
         <label>Especificação Técnica &amp; Critérios</label>
         <textarea id="m-task-desc" rows="4"></textarea>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div class="form-group">
+          <label>Responsável (owner)</label>
+          <select id="m-task-owner">
+            <option value="">(não definido)</option>
+            <option value="author">author</option>
+            <option value="worker">worker</option>
+            <option value="qa-independent">qa-independent</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Status QA (qaStatus)</label>
+          <select id="m-task-qa-status">
+            <option value="">(não definido)</option>
+            <option value="pending">pending</option>
+            <option value="approved">approved</option>
+            <option value="rejected">rejected</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Evidência de QA (qaEvidence)</label>
+        <input type="text" id="m-task-qa-evidence" placeholder="Ex.: verify.ps1 → exit 0">
       </div>
 
       <div class="form-group" id="group-feedback">
@@ -276,7 +302,11 @@
           difficulty: typeof t.difficulty === "string" && t.difficulty.trim() ? t.difficulty.trim() : "Média",
           skills: normalizeSkills(t.skills),
           desc: typeof t.desc === "string" ? t.desc : "",
-          feedback: typeof t.feedback === "string" ? t.feedback : ""
+          feedback: typeof t.feedback === "string" ? t.feedback : "",
+          owner: typeof t.owner === "string" ? t.owner.trim() : "",
+          qaStatus: typeof t.qaStatus === "string" ? t.qaStatus.trim() : "",
+          qaEvidence: typeof t.qaEvidence === "string" ? t.qaEvidence : "",
+          updatedAt: typeof t.updatedAt === "string" ? t.updatedAt : ""
         }))
       };
     }
@@ -410,6 +440,8 @@
                   ${t.feedback ? `<div style="font-size:0.74rem; color:#fda4af; margin-bottom:6px;">⚠️ ${escapeHtml(t.feedback)}</div>` : ""}
                   <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
                     <span class="badge" style="background:rgba(192,132,252,0.15); color:var(--purple);">🤖 ${escapeHtml(t.agent)}</span>
+                    ${t.owner ? `<span class="badge" style="background:rgba(148,163,184,0.15); color:var(--text);">👤 ${escapeHtml(t.owner)}</span>` : ""}
+                    ${t.qaStatus ? `<span class="badge" style="background:${t.qaStatus === "approved" ? "rgba(16,185,129,0.2)" : t.qaStatus === "rejected" ? "rgba(244,63,94,0.2)" : "rgba(245,158,11,0.2)"}; color:${t.qaStatus === "approved" ? "#34d399" : t.qaStatus === "rejected" ? "#fb7185" : "#fcd34d"};">QA: ${escapeHtml(t.qaStatus)}</span>` : ""}
                     ${t.skills.length ? `<span class="badge">⚡ ${escapeHtml(t.skills.join(", "))}</span>` : ""}
                   </div>
                 </div>
@@ -494,6 +526,7 @@
         const idx = board.tasks.findIndex(t => t.id === taskId);
         if (idx === -1 || board.tasks[idx].column === targetColId) return false;
         board.tasks[idx].column = targetColId;
+        board.tasks[idx].updatedAt = new Date().toISOString();
         return true;
       });
     }
@@ -562,6 +595,9 @@
       document.getElementById("m-task-skills").value = "";
       document.getElementById("m-task-title").value = "";
       document.getElementById("m-task-desc").value = "";
+      document.getElementById("m-task-owner").value = "author";
+      document.getElementById("m-task-qa-status").value = "pending";
+      document.getElementById("m-task-qa-evidence").value = "";
       document.getElementById("m-task-feedback").value = "";
       document.getElementById("btn-delete-task").style.display = "none";
       document.getElementById("btn-reject-task").style.display = "none";
@@ -585,6 +621,9 @@
       document.getElementById("m-task-skills").value = t.skills.join(", ");
       document.getElementById("m-task-title").value = t.title;
       document.getElementById("m-task-desc").value = t.desc;
+      document.getElementById("m-task-owner").value = t.owner || "";
+      document.getElementById("m-task-qa-status").value = t.qaStatus || "";
+      document.getElementById("m-task-qa-evidence").value = t.qaEvidence || "";
       document.getElementById("m-task-feedback").value = t.feedback || "";
       document.getElementById("btn-delete-task").style.display = "inline-block";
       document.getElementById("btn-reject-task").style.display = "inline-block";
@@ -611,7 +650,11 @@
         difficulty: document.getElementById("m-task-difficulty").value.trim() || "Média",
         skills: normalizeSkills(document.getElementById("m-task-skills").value),
         desc: document.getElementById("m-task-desc").value.trim(),
-        feedback: document.getElementById("m-task-feedback").value.trim()
+        owner: document.getElementById("m-task-owner").value.trim(),
+        qaStatus: document.getElementById("m-task-qa-status").value.trim(),
+        qaEvidence: document.getElementById("m-task-qa-evidence").value.trim(),
+        feedback: document.getElementById("m-task-feedback").value.trim(),
+        updatedAt: new Date().toISOString()
       };
 
       const creating = isCreatingTask;
@@ -642,7 +685,10 @@
         const idx = board.tasks.findIndex(t => t.id === targetId);
         if (idx === -1) return false;
         board.tasks[idx].column = "done";
+        board.tasks[idx].qaStatus = "approved";
+        board.tasks[idx].owner = "qa-independent";
         board.tasks[idx].feedback = "";
+        board.tasks[idx].updatedAt = new Date().toISOString();
         return true;
       });
     }
@@ -657,7 +703,9 @@
         const idx = board.tasks.findIndex(t => t.id === targetId);
         if (idx === -1) return false;
         board.tasks[idx].column = "red";
+        board.tasks[idx].qaStatus = "rejected";
         board.tasks[idx].feedback = fb;
+        board.tasks[idx].updatedAt = new Date().toISOString();
         return true;
       });
     }

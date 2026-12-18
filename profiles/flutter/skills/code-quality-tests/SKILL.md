@@ -1,4 +1,4 @@
-﻿---
+---
 name: code-quality-tests
 description: TDD estrito (Red-Green-Refactor), testes unitários de serviços de domínio, isolamento de SQLite em memória (sqflite_common_ffi) e contratos anti-regressão.
 category: Qualidade & Testes
@@ -39,4 +39,28 @@ void main() {
     // Arrange, Act, Assert
   });
 }
+```
+
+## 3. Protocolo de QA Independente no SO Real
+Quando acionado como subagente **`QA Independente`** (`Workspace: "inherit"`):
+1. **Somente Verificação:** é proibido editar arquivos de produção em `lib/` ou mascarar testes para fazê-los passar.
+2. **Nível 1 — Obrigatório (Host OS):**
+   - Windows: execute `.\.agents\scripts\verify.ps1` (com `-SkipFormat` somente se explicitamente autorizado).
+   - Linux/macOS: execute `./.agents/scripts/verify.sh`.
+   - Valide `git status --short` e `git diff --stat` garantindo que nenhum Guardrail Negativo foi violado.
+3. **Nível 2 — Condicional (Device/AVD):**
+   - Cheque o `pubspec.yaml` antes de exigir `integration_test` ou `patrol` (nunca assuma dependência não instalada).
+   - Verifique devices com `adb devices` / `flutter devices`. Sem device/AVD conectado em modo `auto`, registre explicitamente: `"Nível 2 não executado: nenhum device/AVD conectado"`.
+4. **Formato Obrigatório de Saída:**
+```markdown
+### Laudo QA Independente
+- **Veredito:** `APROVADO` | `REPROVADO`
+- **SO / Ambiente:** [Windows PowerShell 5.1 / Linux / macOS] | Device/AVD: [id ou "nenhum"]
+- **Comandos executados (com exit code):**
+  - `.\.agents\scripts\verify.ps1` → exit `0`
+  - `git diff --stat` → apenas arquivos no escopo? [SIM/NÃO]
+- **Critérios de Aceitação:**
+  - [Critério 1]: PASS / FAIL — evidência
+- **Violação de Guardrails Negativos:** Nenhuma | [listar arquivos]
+- **Bloqueios / Falhas (se REPROVADO):** stack trace / arquivo:linha / reprodução mínima
 ```

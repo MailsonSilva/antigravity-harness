@@ -35,21 +35,23 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-$HarnessVersion = "4.0.0"
+$HarnessVersion = "4.1.0"
 
-function Extract-WorkspacesBlock {
-    param([string]$YamlPath)
+function Extract-YamlSectionBlock {
+    param(
+        [string]$YamlPath,
+        [string]$SectionName
+    )
     if (-not (Test-Path $YamlPath)) { return "" }
     $raw = Get-Content -Path $YamlPath -Raw -Encoding UTF8
-    if ($raw -notmatch '(?m)^workspaces:\s*$') { return "" }
-    if ($raw -notmatch 'design_system_dirs:' -and $raw -notmatch 'specs_dir:') { return "" }
+    if ($raw -notmatch "(?m)^${SectionName}:\s*$") { return "" }
 
     $lines = Get-Content -Path $YamlPath -Encoding UTF8
     $capturing = $false
     $block = @()
     foreach ($line in $lines) {
         if (-not $capturing) {
-            if ($line -match '^workspaces:\s*$') {
+            if ($line -match "^${SectionName}:\s*$") {
                 $capturing = $true
                 $block += $line
             }
@@ -65,6 +67,23 @@ function Extract-WorkspacesBlock {
         $block = $block[0..($block.Count - 2)]
     }
     return ($block -join "`n")
+}
+
+function Extract-WorkflowBlock {
+    param([string]$YamlPath)
+    if (-not (Test-Path $YamlPath)) { return "" }
+    $raw = Get-Content -Path $YamlPath -Raw -Encoding UTF8
+    if ($raw -notmatch '(?m)^workflow:\s*$') { return "" }
+    return (Extract-YamlSectionBlock -YamlPath $YamlPath -SectionName "workflow")
+}
+
+function Extract-WorkspacesBlock {
+    param([string]$YamlPath)
+    if (-not (Test-Path $YamlPath)) { return "" }
+    $raw = Get-Content -Path $YamlPath -Raw -Encoding UTF8
+    if ($raw -notmatch '(?m)^workspaces:\s*$') { return "" }
+    if ($raw -notmatch 'design_system_dirs:' -and $raw -notmatch 'specs_dir:') { return "" }
+    return (Extract-YamlSectionBlock -YamlPath $YamlPath -SectionName "workspaces")
 }
 
 function Write-Utf8NoBom {
@@ -374,8 +393,21 @@ try {
     Write-Utf8NoBom -Path $McpJsonPath -Content ($McpJsonObj | ConvertTo-Json -Depth 6)
     $ManagedFiles += @{ path = ".agents/mcp.json"; sha256 = (Get-FileSha256 $McpJsonPath) }
 
-    # 7.1 Gerar/sincronizar .agents/harness.yaml (preservando workspaces customizado)
+    # 7.1 Gerar/sincronizar .agents/harness.yaml (preservando workflow e workspaces customizados)
     $HarnessYamlPath = Join-Path $AgentsDir "harness.yaml"
+    $WorkflowBlock = Extract-WorkflowBlock -YamlPath $HarnessYamlPath
+    if ([string]::IsNullOrWhiteSpace($WorkflowBlock)) {
+        $WorkflowBlock = @"
+workflow:
+  stop_gate: "always"        # always | medium_and_large | off
+  require_plan: true
+  require_tasks: true
+  independent_qa: true
+  qa_device_check: "auto"    # auto | always | never
+  specs_dir: "_specs"        # ou "docs/specs" (fallback unificado)
+"@.TrimEnd()
+    }
+
     $WorkspacesBlock = Extract-WorkspacesBlock -YamlPath $HarnessYamlPath
     if ([string]::IsNullOrWhiteSpace($WorkspacesBlock)) {
         if ($ProfileName -eq "flutter") {
@@ -427,6 +459,7 @@ workspaces:
     $HarnessYamlContent = @"
 version: "$HarnessVersion"
 profile: "$ProfileName"
+$WorkflowBlock
 $WorkspacesBlock
 $McpYamlSection
 $SkillsYamlSection
@@ -467,6 +500,11 @@ $SkillsYamlSection
     $TargetBoard = Join-Path $SpecsDir "board.json"
     if ((Test-Path $BoardTemplate) -and -not (Test-Path $TargetBoard)) {
         Copy-Item -Path $BoardTemplate -Destination $TargetBoard -Force
+    }
+
+    $LegacyTaskBoardMd = Join-Path $SpecsDir "task-board.md"
+    if (Test-Path $LegacyTaskBoardMd) {
+        Write-Warning "Detectado '_specs/task-board.md' legado (preservado). A governança v4.1 usa '_specs/board.json'; recomenda-se arquivar o arquivo antigo para evitar ambiguidade."
     }
 
     $BrainTemplate = Join-Path $CoreDir "templates\PROJECT_BRAIN.md"

@@ -41,6 +41,7 @@ TMP_DIRS+=("$TMP_INSTALL")
 # Pre-popular estado local + sobras legadas v3 para validar upgrade
 mkdir -p "$TMP_INSTALL/_specs" "$TMP_INSTALL/.agents/rules" "$TMP_INSTALL/.agents/workflows" "$TMP_INSTALL/.agents/skills/custom-local-skill" "$TMP_INSTALL/_references/brand"
 printf '{"schemaVersion":1,"lastModified":"2026-12-01T00:00:00Z","columns":{"backlog":[{"id":"B-1"}]}}' > "$TMP_INSTALL/_specs/board.json"
+printf '# TASK BOARD LEGADO' > "$TMP_INSTALL/_specs/task-board.md"
 printf '# SPEC LOCAL' > "$TMP_INSTALL/_specs/SPEC.md"
 printf '# BRAIN LOCAL' > "$TMP_INSTALL/.agents/PROJECT_BRAIN.md"
 printf '# FEEDBACK LOCAL' > "$TMP_INSTALL/.agents/HARNESS_FEEDBACK.md"
@@ -52,6 +53,13 @@ printf 'legacy' > "$TMP_INSTALL/.agents/workflows/dev-cycle.yaml"
 cat > "$TMP_INSTALL/.agents/harness.yaml" <<'EOF'
 version: "3.3-google-antigravity"
 profile: "flutter"
+workflow:
+  stop_gate: "medium_and_large"
+  require_plan: true
+  require_tasks: true
+  independent_qa: true
+  qa_device_check: "never"
+  specs_dir: "docs/specs"
 workspaces:
   mobile:
     path: "./"
@@ -76,20 +84,23 @@ fi
 if [ ! -f "$TMP_INSTALL/.agents/harness.yaml" ]; then
     fail ".agents/harness.yaml nao foi gerado pelo init.sh"
 else
-    if grep -q 'version: "4.0.0"' "$TMP_INSTALL/.agents/harness.yaml" \
+    if grep -q 'version: "4.1.0"' "$TMP_INSTALL/.agents/harness.yaml" \
+        && grep -q 'stop_gate: "medium_and_large"' "$TMP_INSTALL/.agents/harness.yaml" \
+        && grep -q 'qa_device_check: "never"' "$TMP_INSTALL/.agents/harness.yaml" \
         && grep -q 'design_system_dirs: \["lib/pages"\]' "$TMP_INSTALL/.agents/harness.yaml" \
         && grep -q 'specs_dir: "docs/specs"' "$TMP_INSTALL/.agents/harness.yaml" \
         && ! grep -q 'web_performance_seo' "$TMP_INSTALL/.agents/harness.yaml"; then
-        pass ".agents/harness.yaml sincronizado em 4.0.0 preservando workspaces customizado"
+        pass ".agents/harness.yaml sincronizado em 4.1.0 preservando workflow e workspaces customizados"
     else
         fail ".agents/harness.yaml divergente apos init.sh"
     fi
 fi
 
 if [ "$(cat "$TMP_INSTALL/_specs/board.json")" = '{"schemaVersion":1,"lastModified":"2026-12-01T00:00:00Z","columns":{"backlog":[{"id":"B-1"}]}}' ] \
+    && [ -f "$TMP_INSTALL/_specs/task-board.md" ] \
     && [ "$(cat "$TMP_INSTALL/.agents/PROJECT_BRAIN.md")" = '# BRAIN LOCAL' ] \
     && [ "$(cat "$TMP_INSTALL/.agents/skills/custom-local-skill/SKILL.md")" = '# CUSTOM SKILL' ]; then
-    pass "Estado local e skill customizada preservados"
+    pass "Estado local, task-board.md legado e skill customizada preservados"
 else
     fail "Estado local ou skill customizada foi sobrescrito no upgrade"
 fi

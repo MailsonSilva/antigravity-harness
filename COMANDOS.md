@@ -1,6 +1,10 @@
-# 📘 Guia Operacional — Antigravity Harness v4
+# 📘 Guia Operacional — Antigravity Harness v4.1
 
-Referência rápida para uso no dia a dia: comandos de terminal, prompts de início/fim de sessão, fluxo SDD/TDD em ondas, Kanban Studio e promoção de melhorias.
+Referência rápida para uso no dia a dia: comandos de terminal, fluxo automático com Stop Gate Universal, Micro-Plano, Tasks e QA Independente no SO, Kanban Studio e promoção de melhorias.
+
+> **Novidade v4.1:** **Stop Gate, Micro-Plano, criação de Tasks (`TASK-XX` em `<specs_dir>/board.json` + checklist vivo) e QA Independente no SO real já são automáticos** — você não precisa mais colar prompts longos só para acioná-los.
+> - **Bypass explícito:** para ajustes mecânicos/triviais (typo, formatação, rename isolado), diga explicitamente no prompt *"pode fazer direto"* para pular o Stop Gate.
+> - **Configuração em `.agents/harness.yaml` (`workflow:`):** `stop_gate` (`always` | `medium_and_large` | `off`), `require_plan`, `require_tasks`, `independent_qa`, `qa_device_check` (`auto` | `always` | `never`) e `specs_dir` (`_specs` ou `docs/specs`).
 
 ---
 
@@ -42,7 +46,8 @@ Todo projeto instalado recebe `.agents/scripts/verify.ps1` (Windows) e `.agents/
 ```
 
 ### Topologia e Isolamento Git (`.agents/harness.yaml` e `.gitignore`)
-- `.agents/harness.yaml` é gerado e sincronizado automaticamente (`version`, `profile`, `mcp_servers`, `skills`), preservando customizações em `workspaces` (`design_system_dirs`, `design_system_ignore`, `specs_dir`, `state_management`).
+- `.agents/harness.yaml` é gerado e sincronizado automaticamente (`version`, `profile`, `mcp_servers`, `skills`), preservando customizações em `workflow` (`stop_gate`, `require_plan`, `require_tasks`, `independent_qa`, `qa_device_check`, `specs_dir`) e `workspaces` (`design_system_dirs`, `design_system_ignore`, `specs_dir`, `state_management`).
+- Se um projeto legado ainda possuir `_specs/task-board.md`, o instalador **não** apaga o histórico, mas avisa que ele é legado em favor de `_specs/board.json` (recomenda-se arquivar o arquivo antigo).
 - Os instaladores **não** modificam `.gitignore` automaticamente; decida no projeto-alvo se `GEMINI.md` e `.agents/` serão versionados ou mantidos locais no `.gitignore`.
 
 ### Flags úteis
@@ -100,8 +105,9 @@ Quando quiser uma revisão crítica profunda do projeto ou de um plano:
 
 1. Abra `harness-studio.html` no **Chrome** ou **Edge**.
 2. Clique em **📁 Conectar Pasta do Projeto** e selecione a raiz do seu app.
-3. Acompanhe os cards em `_specs/board.json` (`Backlog`, `Fase RED`, `Fase GREEN`, `Gate de Aprovação`, `Concluído`).
-4. Clique em um card em **Gate de Aprovação** para **Aprovar** ou **Reprovar** (com feedback direto para a IA voltar à fase `RED`).
+3. Acompanhe os cards em `_specs/board.json` (`Backlog`, `Fase RED`, `Fase GREEN`, `Gate de Aprovação / review`, `Concluído`).
+   - Cada card pode exibir `owner`, `qaStatus` (`pending` / `approved` / `rejected`) e `qaEvidence` (ex.: comando + exit code), mantendo compatibilidade total com boards antigos (`schemaVersion: 1`).
+4. Clique em um card em **Gate de Aprovação (`review`)** para inspecionar o **Laudo QA Independente** (`APROVADO` | `REPROVADO`), ou **Aprovar** / **Reprovar** (com feedback direto para a IA voltar à fase `RED`).
 5. Use a aba **📄 SPEC.md (Leitura)** na barra superior para consultar a especificação atual durante a revisão.
 
 > O Studio usa trava otimista (`lastModified`) para nunca sobrescrever alterações feitas por subagentes no disco.

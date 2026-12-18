@@ -11,6 +11,7 @@ function Parse-HarnessYamlContract {
         mcp_servers = @()
         skills      = @()
         workspaces  = @{}
+        workflow    = @{}
         raw         = (Get-Content -Path $Path -Raw -Encoding UTF8)
     }
 
@@ -31,8 +32,12 @@ function Parse-HarnessYamlContract {
         }
         elseif ($line -match '^\s{2}([a-zA-Z0-9_]+):\s*(.*)$') {
             $subSection = $Matches[1]
+            $subVal = $Matches[2].Trim()
             if ($section -eq "workspaces" -and -not $result.workspaces.ContainsKey($subSection)) {
                 $result.workspaces[$subSection] = @{}
+            }
+            elseif ($section -eq "workflow") {
+                $result.workflow[$subSection] = $subVal
             }
         }
         elseif ($line -match '^\s{4}([a-zA-Z0-9_]+):\s*(.*)$' -and $section -eq "workspaces" -and $subSection) {
@@ -84,8 +89,8 @@ Describe "Test-FlutterProfileParity" {
             $manifest = Get-Content -Path $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
             $yaml = Parse-HarnessYamlContract -Path $harnessYamlPath
 
-            $yaml.version | Should Be "4.0.0"
-            $manifest.harnessVersion | Should Be "4.0.0"
+            $yaml.version | Should Be "4.1.0"
+            $manifest.harnessVersion | Should Be "4.1.0"
             $yaml.profile | Should Be "flutter"
             $manifest.profile | Should Be "flutter"
 
@@ -106,6 +111,13 @@ Describe "Test-FlutterProfileParity" {
             $yaml.workspaces["mobile"].ContainsKey("design_system_ignore") | Should Be $true
             $yaml.workspaces["mobile"].ContainsKey("specs_dir") | Should Be $true
             $yaml.workspaces["mobile"].ContainsKey("state_management") | Should Be $true
+
+            $yaml.workflow["stop_gate"] | Should Be '"always"'
+            $yaml.workflow["require_plan"] | Should Be "true"
+            $yaml.workflow["require_tasks"] | Should Be "true"
+            $yaml.workflow["independent_qa"] | Should Be "true"
+            $yaml.workflow["qa_device_check"] | Should Be '"auto"'
+            $yaml.workflow["specs_dir"] | Should Be '"_specs"'
         }
         finally {
             if (Test-Path $tmpDir) { Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue }
@@ -200,11 +212,65 @@ skills:
             }
 
             $updatedYaml = Get-Content -Path (Join-Path $tmpDir ".agents\harness.yaml") -Raw -Encoding UTF8
-            $updatedYaml | Should Match 'version:\s*"4\.0\.0"'
+            $updatedYaml | Should Match 'version:\s*"4\.1\.0"'
             $updatedYaml | Should Match 'design_system_dirs:\s*\["lib/pages"\]'
             $updatedYaml | Should Match 'specs_dir:\s*"docs/specs"'
             $updatedYaml | Should Match 'state_management:\s*"provider"'
             $updatedYaml | Should Not Match 'web_performance_seo'
+        }
+        finally {
+            if (Test-Path $tmpDir) { Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
+}
+
+Describe "Test-UpgradePreservesWorkflowConfig" {
+    It "preserva secao workflow customizada, board.json e task-board.md legado no upgrade" {
+        $tmpDir = New-TempHarnessTarget
+        try {
+            $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+            New-Item -ItemType Directory -Path (Join-Path $tmpDir "_specs") -Force | Out-Null
+            New-Item -ItemType Directory -Path (Join-Path $tmpDir ".agents") -Force | Out-Null
+
+            $boardContent = '{"schemaVersion":1,"lastModified":"2026-12-10T00:00:00Z","tasks":[{"id":"TASK-01","title":"Existente","column":"review"}]}'
+            $legacyBoardMd = "# Task Board Legado`nHistorico preservado."
+            [System.IO.File]::WriteAllText((Join-Path $tmpDir "_specs\board.json"), $boardContent, $utf8NoBom)
+            [System.IO.File]::WriteAllText((Join-Path $tmpDir "_specs\task-board.md"), $legacyBoardMd, $utf8NoBom)
+
+            $customYaml = @"
+version: "4.0.0"
+profile: "flutter"
+workflow:
+  stop_gate: "medium_and_large"
+  require_plan: true
+  require_tasks: true
+  independent_qa: true
+  qa_device_check: "never"
+  specs_dir: "docs/specs"
+workspaces:
+  mobile:
+    path: "./"
+    design_system_dirs: ["lib/features"]
+    design_system_ignore: []
+    specs_dir: "docs/specs"
+    state_management: "auto"
+mcp_servers:
+  - dart_mcp
+skills: []
+"@
+            [System.IO.File]::WriteAllText((Join-Path $tmpDir ".agents\harness.yaml"), $customYaml, $utf8NoBom)
+
+            & $SetupScript -Profile flutter -TargetDir $tmpDir | Out-Null
+
+            $updatedYaml = Get-Content -Path (Join-Path $tmpDir ".agents\harness.yaml") -Raw -Encoding UTF8
+            $updatedYaml | Should Match 'version:\s*"4\.1\.0"'
+            $updatedYaml | Should Match 'stop_gate:\s*"medium_and_large"'
+            $updatedYaml | Should Match 'qa_device_check:\s*"never"'
+            $updatedYaml | Should Match 'specs_dir:\s*"docs/specs"'
+
+            [System.IO.File]::ReadAllText((Join-Path $tmpDir "_specs\board.json"), $utf8NoBom) | Should Be $boardContent
+            (Join-Path $tmpDir "_specs\task-board.md") | Should Exist
+            [System.IO.File]::ReadAllText((Join-Path $tmpDir "_specs\task-board.md"), $utf8NoBom) | Should Be $legacyBoardMd
         }
         finally {
             if (Test-Path $tmpDir) { Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue }

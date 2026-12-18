@@ -61,13 +61,13 @@ Todo ecrã ou componente que consome dados assíncronos deve tratar explicitamen
 - **Codegen**: `flutter-code-generation` apenas quando o projeto usar `freezed`, `json_serializable` ou `@riverpod` (`build_runner`).
 - **Rede & BaaS**: `flutter-networking-dio` quando `dio` estiver no `pubspec.yaml`; `flutter-use-http-package` para `http`/chamadas simples; `supabase-flutter` somente quando `supabase_flutter` estiver instalado.
 - **Ambientes & Secrets**: `flutter-environments-security` para flavors (`dev`, `staging`, `prod`), `--dart-define-from-file` e `.gitignore`.
-- **Qualidade & Regressão Visual**: `flutter-add-widget-test`, `flutter-golden-tests` (contra `_references/screens/`) e `flutter-add-integration-test` (Patrol).
+- **Qualidade & Regressão Visual**: `flutter-add-widget-test`, `flutter-golden-tests` (contra `_references/screens/`) e `flutter-add-integration-test` (`integration_test` ou `patrol`, somente se presente no `pubspec.yaml`).
 - **Observabilidade Pós-Deploy**: `flutter-observability` (`FlutterError.onError`, `PlatformDispatcher.instance.onError`, Sentry/Crashlytics e retroalimentação para `PROJECT_BRAIN.md` / `HARNESS_FEEDBACK.md`).
 
 ---
 
-## 6. Loop Obrigatório de Verificação (Flutter Gate)
-Antes de finalizar qualquer tarefa ou PR, execute o gate unificado (que valida Design System Gate em `design_system_dirs`, `dart format --output=none --set-exit-if-changed .`, `dart analyze` e `flutter test -j 1`):
+## 6. Loop Obrigatório de Verificação (Flutter Gate + QA Independente)
+Antes de finalizar qualquer tarefa (`done`), execute o gate unificado (Design System Gate em `design_system_dirs`, `dart format --output=none --set-exit-if-changed .`, `dart analyze` e `flutter test -j 1`) e valide o resultado via subagente `QA Independente` (`Workspace: "inherit"`, proibido de editar `lib/`):
 ```powershell
 # Windows (PowerShell) — use -SkipFormat apenas se autorizado no escopo legado
 .\.agents\scripts\verify.ps1
@@ -76,4 +76,4 @@ Antes de finalizar qualquer tarefa ou PR, execute o gate unificado (que valida D
 # Linux / macOS / CI — use --skip-format apenas se autorizado no escopo legado
 ./.agents/scripts/verify.sh
 ```
-Equivalente manual: `dart format --output=none --set-exit-if-changed .`, `dart analyze` (0 avisos) e `flutter test -j 1` (100% verde). Proibido concluir tarefas se a análise estática reportar avisos ou se qualquer teste falhar.
+Equivalente manual: `dart format --output=none --set-exit-if-changed .`, `dart analyze` (0 avisos) e `flutter test -j 1` (100% verde). Testes E2E (`integration_test` ou `patrol`) só devem ser exigidos se constarem no `pubspec.yaml`. Proibido concluir tarefas sem `Veredito: APROVADO` no laudo do QA Independente.
