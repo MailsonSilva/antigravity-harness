@@ -2,13 +2,15 @@
 # Antigravity Harness Setup & Update (Windows / PowerShell 5.1+)
 # Configura ou atualiza o ambiente Antigravity (v4 Modular) no projeto-alvo.
 # Uso:
-#   .\setup.ps1 -Profile flutter [-TargetDir <caminho>] [-WithOptionalMcps] [-InitApp]
-#   .\setup.ps1 -Profile web     [-TargetDir <caminho>] [-Repo <owner/repo>] [-Branch main]
+#   .\setup.ps1                                                     # modo interativo: pergunta qual stack usar
+#   .\setup.ps1 -Profile flutter      [-TargetDir <caminho>] [-WithOptionalMcps] [-InitApp]
+#   .\setup.ps1 -Profile react-native [-TargetDir <caminho>] [-WithOptionalMcps]
+#   .\setup.ps1 -Profile web          [-TargetDir <caminho>] [-Repo <owner/repo>] [-Branch main]
 # ==============================================================================
 
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$Profile,
+    [Parameter(Mandatory = $false)]
+    [string]$Profile = "",
 
     [Parameter(Mandatory = $false)]
     [string]$TargetDir = (Get-Location).Path,
@@ -216,17 +218,48 @@ try {
     }
 
     # 2. Descobrir e resolver perfil dinamicamente via profile.yaml
+    $ProfileYamls = @(Get-ChildItem -Path $ProfilesRoot -Filter "profile.yaml" -Recurse | Sort-Object FullName)
+    $ParsedProfiles = @($ProfileYamls | ForEach-Object { Parse-ProfileYaml -YamlPath $_.FullName })
+
+    if ([string]::IsNullOrWhiteSpace($Profile)) {
+        Write-Host "`nSelecione o perfil para este projeto:" -ForegroundColor Cyan
+        for ($i = 0; $i -lt $ParsedProfiles.Count; $i++) {
+            $p = $ParsedProfiles[$i]
+            Write-Host ("  [{0}] {1} — {2}" -f ($i + 1), $p.name, $p.display_name) -ForegroundColor White
+        }
+        $choice = (Read-Host "Opcao (numero ou nome)").Trim()
+        if ($choice -match '^\d+$') {
+            $idx = [int]$choice - 1
+            if ($idx -ge 0 -and $idx -lt $ParsedProfiles.Count) {
+                $Profile = $ParsedProfiles[$idx].name
+            }
+        }
+        if ([string]::IsNullOrWhiteSpace($Profile)) {
+            $Profile = $choice
+        }
+        if (-not $WithOptionalMcps) {
+            $mcpAns = (Read-Host "Habilitar MCPs opcionais? [s/N]").Trim()
+            if ($mcpAns -match '^(s|sim|y|yes)$') {
+                $WithOptionalMcps = $true
+            }
+        }
+        if (($Profile -in @("flutter", "mobile")) -and (-not $InitApp) -and (-not (Test-Path (Join-Path $TargetDir "pubspec.yaml")))) {
+            $initAns = (Read-Host "Executar scaffolding inicial Flutter (-InitApp)? [s/N]").Trim()
+            if ($initAns -match '^(s|sim|y|yes)$') {
+                $InitApp = $true
+            }
+        }
+    }
+
     $SelectedProfile = $null
-    $ProfileYamls = Get-ChildItem -Path $ProfilesRoot -Filter "profile.yaml" -Recurse
-    foreach ($yamlFile in $ProfileYamls) {
-        $parsed = Parse-ProfileYaml -YamlPath $yamlFile.FullName
+    foreach ($parsed in $ParsedProfiles) {
         if ($parsed.name -eq $Profile -or ($parsed.aliases -contains $Profile)) {
             $SelectedProfile = $parsed
             break
         }
     }
     if (-not $SelectedProfile) {
-        $available = ($ProfileYamls | ForEach-Object { (Parse-ProfileYaml -YamlPath $_.FullName).name }) -join ", "
+        $available = ($ParsedProfiles | ForEach-Object { $_.name }) -join ", "
         throw "Perfil '$Profile' não encontrado. Perfis disponíveis: $available"
     }
 
@@ -434,6 +467,14 @@ workspaces:
     state_management: "auto"
 "@.TrimEnd()
         }
+        elseif ($ProfileName -eq "react-native") {
+            $WorkspacesBlock = @"
+workspaces:
+  mobile:
+    path: "./"
+    specs_dir: "_specs"
+"@.TrimEnd()
+        }
         else {
             $WorkspacesBlock = @"
 workspaces:
@@ -517,6 +558,14 @@ $SkillsYamlSection
     $TargetFeedback = Join-Path $AgentsDir "HARNESS_FEEDBACK.md"
     if ((Test-Path $FeedbackTemplate) -and -not (Test-Path $TargetFeedback)) {
         Copy-Item -Path $FeedbackTemplate -Destination $TargetFeedback -Force
+    }
+
+    $ExperienceDir = Join-Path $AgentsDir "experience"
+    New-Item -ItemType Directory -Path $ExperienceDir -Force | Out-Null
+    $ExperienceTemplate = Join-Path $CoreDir "templates\EXPERIENCE.md"
+    $TargetExperienceTemplate = Join-Path $ExperienceDir "EXPERIENCE.template.md"
+    if ((Test-Path $ExperienceTemplate) -and -not (Test-Path $TargetExperienceTemplate)) {
+        Copy-Item -Path $ExperienceTemplate -Destination $TargetExperienceTemplate -Force
     }
 
     $RefBrandDir = Join-Path $TargetDir "_references\brand"

@@ -9,11 +9,12 @@ Você atua como o avaliador prévio de execução no harness. Seu papel é imped
 
 ## Regras de Triagem
 
-0. **Inspeção Obrigatória de `pubspec.yaml` (Zero Lock-in de Stack):**
-   - Antes de selecionar skills de estado, rede ou BaaS em projetos Flutter existentes/legados, leia o `pubspec.yaml` (e `.agents/harness.yaml`, se presente) para identificar a stack real:
-     - **Estado**: use `flutter-state-riverpod` somente se `riverpod` / `flutter_riverpod` existir no `pubspec.yaml`; para apps com `provider`, `ChangeNotifier`/`AppState` ou `bloc`, use `clean-architecture` + `local-first-data` sem forçar migração.
-     - **Rede**: use `flutter-networking-dio` se `dio` estiver no `pubspec.yaml`; para `http` / FTP / clientes nativos, use `flutter-use-http-package`.
-     - **BaaS**: use `supabase-flutter` somente se `supabase_flutter` estiver no `pubspec.yaml`.
+0. **Inspeção Obrigatória de Manifesto (`pubspec.yaml` / `package.json`) — Zero Lock-in de Stack:**
+   - Antes de selecionar skills de estado, rede ou BaaS em projetos existentes, leia o manifesto real (e `.agents/harness.yaml`, se presente):
+     - **Flutter (`pubspec.yaml`)**: use `flutter-state-riverpod` somente se `riverpod` / `flutter_riverpod` existir; para apps com `provider`, `ChangeNotifier`/`AppState` ou `bloc`, use `clean-architecture` + `local-first-data` sem forçar migração. Use `flutter-networking-dio` se `dio` estiver presente; senão `flutter-use-http-package`. Use `supabase-flutter` somente se `supabase_flutter` estiver presente.
+     - **React Native / Expo (`package.json`)**: identifique `expo`, `expo-router`, `nativewind`, `@tanstack/react-query`, `zustand`, `jest` antes de escolher skills `rn-*`.
+     - **Web / Next.js (`package.json`)**: identifique `next`, `tailwindcss` e scripts `lint`/`build` antes de escolher skills `web-*`.
+   - **Projeto Novo (sem manifesto / pasta vazia):** pergunte primeiro qual stack usar (`Flutter`, `React Native (Expo)` ou `Web & Landing Pages`) antes de gerar scaffold ou `SPEC.md`.
 
 1. **Alterações Elementares (Low Complexity):**
    - Correções simples de sintaxe, ajustes pontuais de tema/widgets, renomeação de variáveis ou adição de tipagens triviais.
@@ -62,6 +63,14 @@ Ao delegar via `invoke_subagent`, use **sempre** um `TypeName` nativo (`"self"` 
 | Observabilidade, crashes e pós-deploy | `self` | `Flutter Observability Engineer` | `flutter-observability`, `harness-evolver` |
 | Release, assinatura e CI/CD | `self` | `Flutter Release Engineer` | `flutter-release`, `mobile-cicd` |
 | Publicação em lojas (Play Store / App Store) | `self` | `Flutter Store Publisher` | `store-publishing`, `flutter-release` |
+| React Native: arquitetura Expo Router / Zod | `self` | `RN Expo Architect` | `rn-expo-architecture`, `rn-state-data` |
+| React Native: UI NativeWind / 4 estados / a11y | `self` | `RN UI Builder` | `rn-ui-nativewind`, `rn-expo-architecture` |
+| React Native: TanStack Query / Zustand / offline | `self` | `RN Data & State Engineer` | `rn-state-data`, `rn-expo-architecture` |
+| React Native: testes Jest/RNTL e QA | `self` | `RN QA Tester` | `rn-testing-qa` |
+| React Native: build EAS / OTA / lojas | `self` | `RN Release Engineer` | `rn-release-eas`, `rn-testing-qa` |
+| Web: landing page / conversão / copy | `self` | `Web Conversion Designer` | `web-landing-conversion`, `web-responsive-ui` |
+| Web: UI responsiva Tailwind / a11y | `self` | `Web UI Engineer` | `web-responsive-ui`, `web-performance-seo` |
+| Web: Core Web Vitals / SSR / SEO | `self` | `Web Perf & SEO Engineer` | `web-performance-seo` |
 | Commit semântico | `self` | `Git Release Committer` | (nenhuma — usa `git diff` e pt-BR) |
 
 ## Protocolo de Decisão

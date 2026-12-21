@@ -50,7 +50,17 @@ category: [Categoria Técnica]
 - ❌ [Antipadrão 2]
 ````
 
-## 4. Procedimento de Registro no Harness
+## 4. Compatibilidade com Google Research Harness² (`SurfaceSpec`)
+Toda `SKILL.md` deve passar na validação real de `upstream/harness2` (`harness2.core.tree.validate`):
+- `name:` obrigatório no frontmatter YAML e **idêntico ao nome do diretório** (`must_match` em OpenCode).
+- `description:` obrigatória dentro dos **primeiros 600 caracteres** do arquivo.
+- Sem chaves Jinja não escapadas (`{{`, `{%`, `{#`) na `description:` ou em arquivos *always-on* (`assert_jinja_safe`).
+- Se a skill invocar `python3 scripts/<arquivo>.py`, o script deve existir na árvore e compilar sem erros de sintaxe.
+- Toda skill precisa estar referenciada pelo nome no texto *always-on* (o bridge gera automaticamente as linhas de gatilho a partir da `description:`). Skills não referenciadas são rejeitadas como *dead weight*.
+
+## 5. Procedimento de Registro no Harness
 Após gerar o arquivo `SKILL.md`:
 1. Grave no diretório canônico (`profiles/<perfil>/skills/<id>/SKILL.md`, `core/skills/<id>/SKILL.md` ou `.agents/skills/<id>/SKILL.md` no app).
-2. Adicione o roteamento na tabela de `antigravity-skill-orchestrator/SKILL.md` (`TypeName`, `Role` e prioridade da skill).
+2. Registre o nome da skill em `profiles/<perfil>/profile.yaml` (se pertencer a um perfil).
+3. Adicione o roteamento na tabela de `antigravity-skill-orchestrator/SKILL.md` (`TypeName`, `Role` e prioridade da skill, máx. 2 skills por linha).
+4. Execute `py bridge/harness2_bridge.py validate --profile all --surface both --jinja-safe` e confirme exit code `0`.

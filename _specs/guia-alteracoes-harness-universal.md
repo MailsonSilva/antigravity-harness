@@ -64,17 +64,18 @@ Antes de sobrescrever arquivos gerenciados, um backup é criado em `%TEMP%/harne
 | `GEMINI.md`, `.agents/workflows/*`, `.agents/scripts/*`, `.agents/mcp.json`, `.agents/COMANDOS.md`, `harness-studio.html` | **Atualizados** (com backup prévio) e registrados em `managedFiles`. |
 | `.agents/skills/*` listadas em `managedSkills` | **Atualizadas**; skills removidas do perfil upstream são limpas apenas se constavam no manifesto anterior. |
 | Skills customizadas do projeto (fora de `managedSkills`) | **Preservadas** integralmente. |
-| `.agents/PROJECT_BRAIN.md`, `.agents/HARNESS_FEEDBACK.md`, `_specs/*`, `_references/*` | **Preservados** integralmente (criados apenas se ausentes). |
+| `.agents/PROJECT_BRAIN.md`, `.agents/HARNESS_FEEDBACK.md`, `.agents/experience/*`, `_specs/*`, `_references/*` | **Preservados** integralmente (criados apenas se ausentes). |
 
 ---
 
 ## 4. Critérios de Aceitação v4
 
-- [x] `setup.ps1` compatível com PowerShell 5.1 (UTF-8 sem BOM) e suíte automatizada em `tests/` (`Invoke-Pester .\tests\`).
+- [x] `setup.ps1` compatível com PowerShell 5.1 (UTF-8 com BOM para preservação de acentos/emojis) e suíte automatizada em `tests/` (`Invoke-Pester .\tests\`).
 - [x] `bash -n init.sh`, `bash -n .agents/scripts/verify.sh` e `bash ./tests/verify_gate_contract.sh` retornando código `0`.
-- [x] Instalação limpa com `-Profile flutter` materializando as **28 skills** (4 `core` + 24 `flutter`), `.agents/harness.yaml` sincronizado, `verify.ps1`, `verify.sh` e `COMANDOS.md`.
-- [x] Atualização preservando `PROJECT_BRAIN.md`, `HARNESS_FEEDBACK.md`, `_specs/board.json`, `_specs/SPEC.md`, `workspaces` em `harness.yaml` e skills customizadas (e removendo sobras v3).
-- [x] Todas as `SKILL.md` seguindo o template canônico de `core/skills/skill-creator/SKILL.md`.
+- [x] Instalação limpa com `-Profile flutter` materializando as **28 skills** (4 `core` + 24 `flutter`), `.agents/harness.yaml` sincronizado, `.agents/experience/EXPERIENCE.template.md`, `verify.ps1`, `verify.sh` e `COMANDOS.md`.
+- [x] Atualização preservando `PROJECT_BRAIN.md`, `HARNESS_FEEDBACK.md`, `.agents/experience/`, `_specs/board.json`, `_specs/SPEC.md`, `workspaces` em `harness.yaml` e skills customizadas (e removendo sobras v3).
+- [x] Todas as `SKILL.md` seguindo o template canônico de `core/skills/skill-creator/SKILL.md` e passando em `py bridge/harness2_bridge.py validate --profile all --surface both --jinja-safe`.
+- [x] Submodule oficial `upstream/harness2` mantido limpo e sincronizável via `scripts/sync-upstream.{ps1,sh}`.
 
 ---
 
@@ -87,3 +88,4 @@ Antes de sobrescrever arquivos gerenciados, um backup é criado em `%TEMP%/harne
 | 2026-11-25 | v4.1 | Perfil Flutter expandido para 23 skills (arquitetura consolidada, `flutter-environments-security`, `flutter-golden-tests`, `flutter-code-generation`, `flutter-networking-dio`, `flutter-observability`) e paridade Linux/CI com `.agents/scripts/verify.sh`. |
 | 2026-12-17 | v4.2 | Saneamento v4.0 (`SPEC-UPSTREAM-HARNESS-001`): sincronismo automático de `.agents/harness.yaml`, gate `dart format` + `design_system_dirs`, limpeza de sobras v3, triagem `pubspec.yaml` e suíte `tests/`. |
 | 2026-12-18 | v4.1 | `SPEC-UPSTREAM-HARNESS-002`: Stop Gate Universal, bloco `workflow:` preservado no upgrade em `.agents/harness.yaml`, Micro-Plano automático, tasks obrigatórias via `review`, agente `QA Independente` no SO real (limite de 2 reprovações) e exibição retrocompatível de `owner`/`qaStatus`/`qaEvidence` no `harness-studio.html`. |
+| 2026-12-20 | v4.1 + Harness² | Submodule oficial `upstream/harness2` (`google-research/harness2`), bridge Python zero-deps (`bridge/harness2_bridge.py` + `bridge/scripts/verify_harness.py`), 4 `core/sub_agents/*/AGENT.md`, `core/templates/EXPERIENCE.md`, `harness-evolver` 2 níveis, `scripts/sync-upstream.{ps1,sh}`, correção UTF-8 BOM em `setup.ps1`/testes Pester e suíte `tests/test_harness2_bridge.py` + `tests/harness2_bridge_contract.Tests.ps1`. |

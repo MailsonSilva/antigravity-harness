@@ -3,8 +3,10 @@
 # Antigravity Harness Setup & Update (Linux / macOS / WSL)
 # Configura ou atualiza o ambiente Antigravity (v4 Modular) no projeto-alvo.
 # Uso:
-#   ./init.sh flutter [caminho_destino] [--with-optional-mcps] [--init-app] [--app-dir apps/mobile]
-#   ./init.sh web     [caminho_destino] [--repo owner/repo] [--branch main]
+#   ./init.sh                              # modo interativo: pergunta qual stack usar
+#   ./init.sh flutter      [caminho_destino] [--with-optional-mcps] [--init-app] [--app-dir apps/mobile]
+#   ./init.sh react-native [caminho_destino] [--with-optional-mcps]
+#   ./init.sh web          [caminho_destino] [--repo owner/repo] [--branch main]
 # ==============================================================================
 
 set -euo pipefail
@@ -65,10 +67,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ -z "$PROFILE" ]; then
-    echo "Uso: ./init.sh <flutter|web> [caminho_destino] [--with-optional-mcps]"
-    exit 1
-fi
+# (removido check obrigatorio de PROFILE acima para suportar selecao interativa)
 
 TEMP_CLONE_DIR=""
 cleanup() {
@@ -96,6 +95,52 @@ PROFILES_ROOT="$HARNESS_ROOT/profiles"
 if [ ! -d "$CORE_DIR" ] || [ ! -d "$PROFILES_ROOT" ]; then
     echo "Erro: Estrutura inválida em $HARNESS_ROOT."
     exit 1
+fi
+
+# Resolver lista de perfis e permitir seleção interativa quando $PROFILE vier vazio
+AVAILABLE_PROFILES=()
+for yaml_file in "$PROFILES_ROOT"/*/profile.yaml; do
+    [ -f "$yaml_file" ] || continue
+    p_name="$(awk -F': *' '/^name:/{gsub(/["'\'' ]/, "", $2); print $2; exit}' "$yaml_file")"
+    [ -n "$p_name" ] && AVAILABLE_PROFILES+=("$p_name")
+done
+
+if [ -z "$PROFILE" ]; then
+    if [ ! -t 0 ]; then
+        echo "Uso: ./init.sh <${AVAILABLE_PROFILES[*]}> [caminho_destino] [--with-optional-mcps]" >&2
+        exit 1
+    fi
+    echo ""
+    echo "Selecione o perfil para este projeto:"
+    idx=1
+    for yaml_file in "$PROFILES_ROOT"/*/profile.yaml; do
+        [ -f "$yaml_file" ] || continue
+        p_name="$(awk -F': *' '/^name:/{gsub(/["'\'' ]/, "", $2); print $2; exit}' "$yaml_file")"
+        p_disp="$(awk -F': *' '/^display_name:/{sub(/^display_name: */, ""); gsub(/^["'\'']|["'\'']$/, ""); print; exit}' "$yaml_file")"
+        echo "  [$idx] $p_name — $p_disp"
+        idx=$((idx + 1))
+    done
+    printf "Opcao (numero ou nome): "
+    read -r choice
+    if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "${#AVAILABLE_PROFILES[@]}" ]; then
+        PROFILE="${AVAILABLE_PROFILES[$((choice - 1))]}"
+    else
+        PROFILE="$choice"
+    fi
+    if [ "$WITH_OPTIONAL_MCPS" = "false" ]; then
+        printf "Habilitar MCPs opcionais? [s/N]: "
+        read -r mcp_ans
+        case "$mcp_ans" in
+            s|S|sim|SIM|y|Y|yes|YES) WITH_OPTIONAL_MCPS="true" ;;
+        esac
+    fi
+    if [ "$PROFILE" = "flutter" ] && [ "$INIT_APP" = "false" ] && [ ! -f "$TARGET_DIR/pubspec.yaml" ]; then
+        printf "Executar scaffolding inicial Flutter (--init-app)? [s/N]: "
+        read -r init_ans
+        case "$init_ans" in
+            s|S|sim|SIM|y|Y|yes|YES) INIT_APP="true" ;;
+        esac
+    fi
 fi
 
 # Resolver perfil dinamicamente via profile.yaml
@@ -255,6 +300,10 @@ if [ -f "$CORE_DIR/templates/PROJECT_BRAIN.md" ] && [ ! -f "$AGENTS_DIR/PROJECT_
 fi
 if [ -f "$CORE_DIR/templates/HARNESS_FEEDBACK.md" ] && [ ! -f "$AGENTS_DIR/HARNESS_FEEDBACK.md" ]; then
     cp "$CORE_DIR/templates/HARNESS_FEEDBACK.md" "$AGENTS_DIR/HARNESS_FEEDBACK.md"
+fi
+mkdir -p "$AGENTS_DIR/experience"
+if [ -f "$CORE_DIR/templates/EXPERIENCE.md" ] && [ ! -f "$AGENTS_DIR/experience/EXPERIENCE.template.md" ]; then
+    cp "$CORE_DIR/templates/EXPERIENCE.md" "$AGENTS_DIR/experience/EXPERIENCE.template.md"
 fi
 mkdir -p "$TARGET_DIR/_references/brand" "$TARGET_DIR/_references/screens"
 if [ -f "$CORE_DIR/templates/DESIGN_SYSTEM.md" ] && [ ! -f "$TARGET_DIR/_references/brand/DESIGN_SYSTEM.md" ]; then
@@ -421,6 +470,11 @@ if [ -z "$WORKSPACES_BLOCK" ]; then
     design_system_ignore: []
     specs_dir: \"_specs\"
     state_management: \"auto\""
+    elif [ "$PROFILE_NAME" = "react-native" ]; then
+        WORKSPACES_BLOCK='workspaces:
+  mobile:
+    path: "./"
+    specs_dir: "_specs"'
     else
         WORKSPACES_BLOCK='workspaces:
   web:

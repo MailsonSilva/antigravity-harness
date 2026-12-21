@@ -15,3 +15,10 @@ build/
 Thumbs.db
 .vscode/
 .idea/
+
+# Runtime Python / Harness²
+__pycache__/
+*.pyc
+.venv/
+runs/
+.harness2-export/

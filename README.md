@@ -1,6 +1,6 @@
 # ⚡ Antigravity Harness
 
-Harness de engenharia de software para o **Google Antigravity**, otimizado para a **hierarquia Gemini 4** com separação estrita de contextos entre **Flutter (Mobile)** e **Web & Landing Pages**.
+Harness de engenharia de software para o **Google Antigravity**, otimizado para a **hierarquia Gemini 4** com separação estrita de contextos entre **Flutter (Mobile)**, **React Native (Expo)** e **Web & Landing Pages**.
 
 ---
 
@@ -20,6 +20,18 @@ O harness divide o ciclo de desenvolvimento em três camadas para maximizar qual
 
 Execute o comando a partir da pasta raiz do seu projeto de destino:
 
+### 0. Modo Interativo (Pergunta qual stack usar)
+Ao iniciar um projeto novo sem passar `-Profile`, o instalador lista os perfis disponíveis (`flutter`, `react-native`, `web-sites`) e pergunta qual usar:
+
+- **Windows (PowerShell)**:
+  ```powershell
+  & "caminho\para\antigravity-harness\setup.ps1"
+  ```
+- **Linux / macOS**:
+  ```bash
+  /caminho/para/antigravity-harness/init.sh
+  ```
+
 ### 1. Projeto Flutter (Mobile / SQLite Offline-First)
 Instala ou atualiza diretrizes, workflows, `harness-studio.html` e skills mobile (preservando `_specs/` e skills customizadas):
 
@@ -38,19 +50,29 @@ Instala ou atualiza diretrizes, workflows, `harness-studio.html` e skills mobile
   /caminho/para/antigravity-harness/init.sh flutter . --init-app --org com.suaempresa --with-optional-mcps
   ```
 
-> **Auto-evolução:** Cada projeto instalado também recebe `.agents/PROJECT_BRAIN.md` (memória curada local) e `.agents/HARNESS_FEEDBACK.md` (onde os agentes registram sugestões de melhoria para promover depois ao `antigravity-harness`).
+> **Auto-evolução:** Cada projeto instalado também recebe `.agents/PROJECT_BRAIN.md` (memória curada local), `.agents/HARNESS_FEEDBACK.md` e `.agents/experience/EXPERIENCE.template.md`.
 
-### 2. Projeto Web / Landing Pages (Next.js / Tailwind / SEO)
+### 2. Projeto React Native (Expo / TypeScript / NativeWind)
+Instala diretrizes, workflows, `harness-studio.html` e 5 skills Expo (`rn-expo-architecture`, `rn-ui-nativewind`, `rn-state-data`, `rn-testing-qa`, `rn-release-eas`):
+
+- **Windows (PowerShell)**:
+  ```powershell
+  & "caminho\para\antigravity-harness\setup.ps1" -Profile react-native
+  ```
+- **Linux / macOS**:
+  ```bash
+  /caminho/para/antigravity-harness/init.sh react-native
+  ```
+
+### 3. Projeto Web / Landing Pages (Next.js / Tailwind / SEO)
 Instala apenas diretrizes, workflows e skills web:
 
 - **Windows (PowerShell)**:
   ```powershell
-  # A partir da pasta do seu site/landing:
   & "caminho\para\antigravity-harness\setup.ps1" -Profile web
   ```
 - **Linux / macOS**:
   ```bash
-  # A partir da pasta do seu site/landing:
   /caminho/para/antigravity-harness/init.sh web
   ```
 
@@ -63,15 +85,28 @@ antigravity-harness/
 ├── core/                                # Núcleo compartilhado independente de stack
 │   ├── GEMINI.base.md                   # Protocolo base pt-BR, subagentes e verification gate
 │   ├── skills/                          # antigravity-skill-orchestrator, spec-discovery, skill-creator, harness-evolver
-│   ├── templates/                       # board.json, PROJECT_BRAIN.md, HARNESS_FEEDBACK.md
+│   ├── sub_agents/                      # c5: architect-carbon, orchestrator-argon, worker-hydrogen, qa-independent
+│   ├── templates/                       # board.json, PROJECT_BRAIN.md, HARNESS_FEEDBACK.md, EXPERIENCE.md, DESIGN_SYSTEM.md
 │   └── workflows/
 │       ├── plan.md                      # Workflow Carbon: Geração da SPEC.md
 │       └── orchestrate.md               # Workflow Argon: Despacho paralelo Hydrogen (RED -> GREEN)
+├── bridge/                              # Runtime bridge Python (zero deps) para upstream/harness2
+│   ├── harness2_bridge.py               # validate | export | record-experience | run-demo
+│   └── scripts/verify_harness.py        # c7: auditoria estrutural leve + hook Codex
+├── scripts/                             # Sincronização do submodule upstream/harness2
+│   ├── sync-upstream.ps1                # Windows / PowerShell 5.1+
+│   └── sync-upstream.sh                 # Linux / macOS
+├── upstream/
+│   └── harness2/                        # Git Submodule oficial google-research/harness2 (nunca editar)
 ├── profiles/
 │   ├── flutter/                         # Perfil Mobile & SaaS Offline-First
 │   │   ├── profile.yaml                 # Manifesto de aliases, skills e MCPs (default/optional)
 │   │   ├── GEMINI.flutter.md            # Clean Architecture, 4 estados, codegen, segurança e gates
-│   │   └── skills/                      # 23 skills Dart/Flutter (arquitetura, Dio, codegen, goldens, observabilidade, etc.)
+│   │   └── skills/                      # 24 skills Dart/Flutter (arquitetura, Dio, codegen, goldens, observabilidade, etc.)
+│   ├── react-native/                    # Perfil Mobile Expo / TypeScript / NativeWind
+│   │   ├── profile.yaml                 # Aliases: rn, expo | mcps.default: []
+│   │   ├── GEMINI.react-native.md       # Expo Router, Zod, TanStack Query, Zustand e EAS
+│   │   └── skills/                      # 5 skills RN (arquitetura, UI NativeWind, estado/dados, testes, release EAS)
 │   └── web-sites/                       # Perfil Web & Landing Pages
 │       ├── profile.yaml                 # Manifesto do perfil Web
 │       ├── GEMINI.web.md                # Next.js App Router, Tailwind, Core Web Vitals e SEO
@@ -102,5 +137,44 @@ antigravity-harness/
 
 3. **Fase 3: Loop Obrigatório de Verificação (Verification Gate)**
    - **Flutter**: execute `.agents/scripts/verify.ps1` (Windows) ou `.agents/scripts/verify.sh` (Linux/macOS/CI), que rodam `dart analyze` e `flutter test -j 1`.
-   - **Web**: o Argon executa obrigatoriamente `npm run lint` e `npm run build`.
+   - **React Native**: `npx tsc --noEmit`, `npm run lint` e `npm test -- --ci --watchAll=false`.
+   - **Web**: `npm run lint` e `npm run build`.
    - Tarefas só são concluídas com código de saída 0 em todas as validações.
+
+---
+
+## 🔗 Integração com Google Research Harness² (`upstream/harness2`)
+
+Este repositório consome o **[google-research/harness2](https://github.com/google-research/harness2)** como Git Submodule em `upstream/harness2/` (mantido 100% limpo para receber atualizações contínuas). O `bridge/harness2_bridge.py` conecta nossos **8 componentes (`c1..c8`)**, **skills**, **subagentes** e **Experience Library** diretamente às APIs reais do upstream (incluindo compatibilidade com Windows via shims locais sem alterar o upstream):
+
+```powershell
+# 1. Atualizar o submodule para o topo do google-research/harness2 e revalidar
+.\scripts\sync-upstream.ps1
+# (Linux/macOS: ./scripts/sync-upstream.sh)
+
+# 2. Validar todas as árvores (28 Flutter, 9 React Native, 7 Web, 4 subagentes, hooks, caps always-on)
+py bridge/harness2_bridge.py validate --profile all --surface both --jinja-safe
+
+# 3. Exportar um perfil para o formato nativo OpenCode ou Codex
+py bridge/harness2_bridge.py export --profile react-native --surface opencode --output .harness2-export/rn --jinja-safe
+
+# 4. Registrar uma lição estruturada na Experience Library (.agents/experience/)
+py bridge/harness2_bridge.py record-experience `
+  --library-root .agents/experience --domain flutter --task-id TASK-01 `
+  --profile flutter --surface opencode `
+  --cue "Quando..." --lesson "Fazer..." --evidence "Contraste observado..."
+
+# 5. Executar o loop real Propose-Probe-Compose localmente (zero credenciais)
+py bridge/harness2_bridge.py run-demo --profile flutter --output runs/h2-demo --k 1 --mode parallel
+```
+
+| Código | Componente Harness² | Caminho no `antigravity-harness` |
+|---|---|---|
+| `c1` | System Prompt | `core/GEMINI.base.md` |
+| `c2` | Guardrails | `profiles/<stack>/GEMINI.<stack>.md` |
+| `c3` | Memory | `.agents/PROJECT_BRAIN.md` + `.agents/experience/` (`EXPERIENCE.md` / `INDEX.md`) |
+| `c4` | Tool Guidance | `.agents/mcp.json` + `profiles/<stack>/profile.yaml` |
+| `c5` | Subagents | `core/sub_agents/*/AGENT.md` |
+| `c6` | Skills | `core/skills/` (4) + `profiles/flutter/skills/` (24) / `profiles/react-native/skills/` (5) / `profiles/web-sites/skills/` (3) |
+| `c7` | Scripts | `.agents/scripts/verify.{ps1,sh}` + `bridge/scripts/verify_harness.py` |
+| `c8` | Plugins / Hooks | `.codex/hooks.json` (gerado na superfície Codex) |

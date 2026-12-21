@@ -1,0 +1,19 @@
+name: react-native
+aliases:
+  - rn
+  - expo
+display_name: "React Native (Expo / TypeScript / NativeWind)"
+gemini_file: GEMINI.react-native.md
+mcps:
+  default: []
+  optional:
+    - supabase_mcp
+    - google_stitch
+    - graft_ast
+    - ai_memory
+skills:
+  - rn-expo-architecture
+  - rn-ui-nativewind
+  - rn-state-data
+  - rn-testing-qa
+  - rn-release-eas

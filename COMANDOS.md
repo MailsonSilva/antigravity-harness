@@ -135,3 +135,26 @@ Quando abrir o repositório `antigravity-harness` para evoluir o próprio harnes
 ```text
 Leia C:\caminho\do\meu_app\.agents\HARNESS_FEEDBACK.md, analise as entradas pendentes e proponha as melhorias aplicáveis nas skills/workflows oficiais do antigravity-harness.
 ```
+
+---
+
+## 7. Atualização e Runtime do Google Research Harness² (`upstream/harness2`)
+
+```powershell
+# Atualizar submodule upstream/harness2 e revalidar todos os perfis/superfícies
+.\scripts\sync-upstream.ps1
+
+# Validar árvores c1..c8 (OpenCode 24k / Codex 8k + Jinja-safe)
+py bridge/harness2_bridge.py validate --profile all --surface both --jinja-safe
+
+# Registrar lição na Experience Library (Harnessing-Level Recursion)
+py bridge/harness2_bridge.py record-experience `
+  --library-root .agents/experience --domain flutter --task-id TASK-XX `
+  --profile flutter --surface opencode `
+  --cue "Situação observada" --lesson "Regra acionável" --evidence "Contraste comportamental"
+
+# Exercitar o loop real Propose-Probe-Compose localmente (sem credenciais)
+py bridge/harness2_bridge.py run-demo --profile flutter --output runs/h2-demo --k 1 --mode parallel
+```
+
+No Linux/macOS, use `./scripts/sync-upstream.sh` e `python3` no lugar de `py`.
