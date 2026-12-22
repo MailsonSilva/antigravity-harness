@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Antigravity Studio — Kanban &amp; SPEC</title>
+  <title>Antigravity Studio — Kanban, SPEC, Skills &amp; Memória</title>
   <style>
     :root {
       --bg: #090d16; --surface: #111726; --elevated: #182238; --border: #232f48;
@@ -12,38 +12,50 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
-    .sidebar { width: 280px; background: var(--surface); border-right: 1px solid var(--border); padding: 20px; display: flex; flex-direction: column; gap: 14px; flex-shrink: 0; }
+    .sidebar { width: 280px; background: var(--surface); border-right: 1px solid var(--border); padding: 20px; display: flex; flex-direction: column; gap: 12px; flex-shrink: 0; overflow-y: auto; }
     .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-    .topbar { height: 60px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; gap: 12px; }
-    .tabs { display: flex; gap: 8px; }
+    .topbar { min-height: 60px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 8px 24px; gap: 12px; flex-wrap: wrap; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
     .tab-btn { padding: 7px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 0.85rem; }
     .tab-btn.active { background: rgba(56, 189, 248, 0.15); color: var(--primary); border-color: var(--primary); }
     .viewport { flex: 1; overflow-y: auto; padding: 24px; }
-    .banner { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; display: none; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.85rem; }
+    .banner { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; display: none; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.85rem; flex-wrap: wrap; }
     .banner.error { display: flex; background: rgba(244, 63, 94, 0.12); border: 1px solid var(--red); color: #fda4af; }
     .banner.warn { display: flex; background: rgba(245, 158, 11, 0.12); border: 1px solid var(--amber); color: #fcd34d; }
-    .kanban-grid { display: grid; grid-template-columns: repeat(5, minmax(260px, 1fr)); gap: 16px; min-height: 78vh; overflow-x: auto; padding-bottom: 20px; }
+    .banner.info { display: flex; background: rgba(56, 189, 248, 0.12); border: 1px solid var(--primary); color: #bae6fd; }
+    .kanban-grid { display: grid; grid-template-columns: repeat(5, minmax(250px, 1fr)); gap: 14px; min-height: 75vh; overflow-x: auto; padding-bottom: 20px; }
     .kanban-col { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; transition: background 0.2s; }
-    .kanban-col.drag-over { background: rgba(56, 189, 248, 0.05); border-color: var(--primary); }
-    .card { background: var(--elevated); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 12px; cursor: grab; transition: all 0.15s; }
+    .kanban-col.drag-over { background: rgba(56, 189, 248, 0.06); border-color: var(--primary); }
+    .card { background: var(--elevated); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 12px; cursor: grab; transition: transform 0.15s, border-color 0.15s; }
     .card:active { cursor: grabbing; }
     .card:hover { border-color: var(--primary); transform: translateY(-2px); }
     .badge { font-size: 0.7rem; padding: 2px 7px; border-radius: 4px; background: rgba(56,189,248,0.15); color: var(--primary); font-weight: 600; }
-    .btn { padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: var(--elevated); color: var(--text); }
+    .btn { padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: var(--elevated); color: var(--text); font-size: 0.85rem; }
+    .btn:hover { border-color: var(--primary); }
     .btn-primary { background: var(--primary); color: #04101e; border: none; font-weight: 700; }
     .btn-green { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid #10b981; }
     .btn-red { background: rgba(244,63,94,0.2); color: #fb7185; border: 1px solid #f43f5e; }
+    .meta-box { font-size: 0.78rem; color: var(--muted); line-height: 1.45; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 6px; border: 1px solid var(--border); }
 
-    .spec-viewer { max-width: 920px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 28px; line-height: 1.65; display: none; }
-    .spec-viewer h1, .spec-viewer h2, .spec-viewer h3 { color: #fff; margin: 18px 0 8px; }
-    .spec-viewer h1 { font-size: 1.45rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-top: 0; }
-    .spec-viewer h2 { font-size: 1.15rem; color: var(--primary); }
-    .spec-viewer h3 { font-size: 1rem; color: var(--purple); }
-    .spec-viewer p { margin: 8px 0; color: var(--text); }
-    .spec-viewer ul { margin: 8px 0 12px 20px; }
-    .spec-viewer li { margin: 4px 0; }
-    .spec-viewer pre { background: #070a12; border: 1px solid var(--border); border-radius: 6px; padding: 12px; overflow-x: auto; margin: 10px 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; }
-    .spec-viewer code { background: #070a12; padding: 2px 5px; border-radius: 4px; font-family: ui-monospace, Consolas, monospace; font-size: 0.85em; color: #7dd3fc; }
+    .doc-viewer { max-width: 960px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px 28px; line-height: 1.65; display: none; }
+    .doc-viewer h1, .doc-viewer h2, .doc-viewer h3 { color: #fff; margin: 18px 0 8px; }
+    .doc-viewer h1 { font-size: 1.4rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-top: 0; }
+    .doc-viewer h2 { font-size: 1.1rem; color: var(--primary); }
+    .doc-viewer h3 { font-size: 0.98rem; color: var(--purple); }
+    .doc-viewer p { margin: 8px 0; color: var(--text); }
+    .doc-viewer ul { margin: 8px 0 12px 20px; }
+    .doc-viewer li { margin: 4px 0; }
+    .doc-viewer pre { background: #070a12; border: 1px solid var(--border); border-radius: 6px; padding: 12px; overflow-x: auto; margin: 10px 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; }
+    .doc-viewer code { background: #070a12; padding: 2px 5px; border-radius: 4px; font-family: ui-monospace, Consolas, monospace; font-size: 0.85em; color: #7dd3fc; }
+
+    .split-view { display: none; max-width: 1120px; margin: 0 auto; gap: 16px; grid-template-columns: 320px 1fr; }
+    .split-view.active { display: grid; }
+    .list-pane { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; max-height: 76vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .list-item { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--elevated); cursor: pointer; text-align: left; color: var(--text); }
+    .list-item:hover, .list-item.active { border-color: var(--primary); }
+    .list-item .title { font-weight: 600; font-size: 0.86rem; color: #fff; }
+    .list-item .desc { font-size: 0.74rem; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+    .detail-pane { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 22px 26px; max-height: 76vh; overflow-y: auto; line-height: 1.6; }
 
     .modal-backdrop { position: fixed; inset: 0; background: rgba(3,6,12,0.85); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
     .modal-backdrop.open { display: flex; }
@@ -56,22 +68,31 @@
 <body>
 
   <aside class="sidebar">
-    <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
       <div style="width:34px; height:34px; background:linear-gradient(135deg,var(--primary),var(--purple)); border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:800; color:#000;">A²</div>
       <div>
         <h2 style="font-size:0.95rem;">Antigravity Studio</h2>
-        <span style="font-size:0.72rem; color:var(--primary);">v4.1 · board.json + SPEC.md</span>
+        <span style="font-size:0.72rem; color:var(--primary);">Padrão Antigravity · inherit</span>
       </div>
     </div>
 
-    <div style="font-size:0.8rem; color:var(--muted); line-height:1.4; background:rgba(255,255,255,0.03); padding:10px; border-radius:6px; border:1px solid var(--border);">
-      💡 Persistência estruturada em <code>_specs/board.json</code> com trava otimista (<code>lastModified</code>) para evitar conflitos com subagentes.
+    <div class="meta-box">
+      💡 Lê <code>specs_dir</code> de <code>.agents/harness.yaml</code> (padrão <code>_specs</code>) com trava otimista (<code>lastModified</code>) e fallback JSON para qualquer navegador.
+    </div>
+
+    <div class="meta-box" id="specs-dir-info">
+      Pasta ativa: <code>_specs</code>
     </div>
 
     <div style="margin-top:auto; display:flex; flex-direction:column; gap:8px;">
       <button type="button" class="btn btn-primary" id="btn-connect" onclick="connectDirectory()">📁 Conectar Pasta do Projeto</button>
       <button type="button" class="btn" onclick="openNewTaskModal()">＋ Nova Tarefa</button>
-      <button type="button" class="btn" onclick="manualReload()">🔄 Recarregar _specs/</button>
+      <button type="button" class="btn" onclick="manualReload()">🔄 Recarregar</button>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+        <button type="button" class="btn" onclick="document.getElementById('import-board-input').click()" title="Importar board.json">⬆ Importar</button>
+        <button type="button" class="btn" onclick="exportBoardJson()" title="Baixar board.json">⬇ Exportar</button>
+      </div>
+      <input type="file" id="import-board-input" accept=".json,application/json" style="display:none;" onchange="importBoardFile(event)">
       <span id="sync-status" style="font-size:0.75rem; color:var(--muted); text-align:center;">Verificando conexão...</span>
     </div>
   </aside>
@@ -79,16 +100,34 @@
   <main class="main">
     <header class="topbar">
       <div class="tabs">
-        <button type="button" class="tab-btn active" id="tab-kanban" onclick="switchTab('kanban')">📋 Quadro Kanban</button>
-        <button type="button" class="tab-btn" id="tab-spec" onclick="switchTab('spec')">📄 SPEC.md (Leitura)</button>
+        <button type="button" class="tab-btn active" id="tab-kanban" onclick="switchTab('kanban')">📋 Kanban</button>
+        <button type="button" class="tab-btn" id="tab-spec" onclick="switchTab('spec')">📄 SPEC.md</button>
+        <button type="button" class="tab-btn" id="tab-skills" onclick="switchTab('skills')">⚡ Skills</button>
+        <button type="button" class="tab-btn" id="tab-memory" onclick="switchTab('memory')">🧠 Memória</button>
       </div>
       <span style="font-size:0.8rem; color:var(--muted);" id="last-sync-time">Aguardando conexão...</span>
     </header>
 
     <div class="viewport">
       <div id="status-banner" class="banner"></div>
+
       <div class="kanban-grid" id="kanban-board"></div>
-      <article class="spec-viewer" id="spec-viewer"></article>
+
+      <article class="doc-viewer" id="spec-viewer"></article>
+
+      <div class="split-view" id="skills-view">
+        <div class="list-pane" id="skills-list"></div>
+        <article class="detail-pane doc-viewer" style="display:block; max-width:none; margin:0;" id="skill-detail">
+          <p style="color:var(--muted);">Conecte a pasta do projeto para inspecionar <code>.agents/skills/*/SKILL.md</code>.</p>
+        </article>
+      </div>
+
+      <div class="split-view" id="memory-view">
+        <div class="list-pane" id="memory-list"></div>
+        <article class="detail-pane doc-viewer" style="display:block; max-width:none; margin:0;" id="memory-detail">
+          <p style="color:var(--muted);">Conecte a pasta do projeto para inspecionar <code>PROJECT_BRAIN.md</code>, <code>HARNESS_FEEDBACK.md</code> e <code>experience/</code>.</p>
+        </article>
+      </div>
     </div>
   </main>
 
@@ -100,7 +139,7 @@
           <span class="badge" id="m-task-id-badge" style="font-size:0.8rem;">TASK</span>
           <h3 id="m-title-display" style="font-size:1.15rem; margin-top:6px; color:#fff;"></h3>
         </div>
-        <button class="btn" onclick="closeModal()">✕</button>
+        <button type="button" class="btn" onclick="closeModal()">✕</button>
       </div>
 
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
@@ -122,8 +161,13 @@
 
       <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
         <div class="form-group">
-          <label>Agente</label>
-          <input type="text" id="m-task-agent" placeholder="hydrogen">
+          <label>Papel (agent)</label>
+          <select id="m-task-agent">
+            <option value="worker">worker</option>
+            <option value="architect">architect</option>
+            <option value="orchestrator">orchestrator</option>
+            <option value="qa-independent">qa-independent</option>
+          </select>
         </div>
         <div class="form-group">
           <label>Dificuldade</label>
@@ -176,9 +220,9 @@
         <input type="text" id="m-task-feedback" placeholder="Informe o motivo da reprovação...">
       </div>
 
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px; padding-top:14px; border-top:1px solid var(--border);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px; padding-top:14px; border-top:1px solid var(--border); flex-wrap:wrap; gap:8px;">
         <button type="button" class="btn btn-red" id="btn-delete-task" onclick="deleteCurrentTask()">Excluir</button>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" class="btn btn-red" id="btn-reject-task" onclick="rejectTaskAction()">✖ Reprovar (RED)</button>
           <button type="button" class="btn btn-green" id="btn-approve-task" onclick="approveTaskAction()">✔ Aprovar (Done)</button>
           <button type="button" class="btn btn-primary" onclick="saveTaskModal()">Salvar</button>
@@ -196,15 +240,23 @@
       { id: "done", title: "5. Concluído", color: "#10b981" }
     ];
     const VALID_COLUMNS = new Set(COLUMNS.map(c => c.id));
+    const HAS_FS_API = typeof window.showDirectoryPicker === "function";
 
     let dirHandle = null;
+    let pendingHandle = null;
+    let specsDirPath = "_specs";
     let boardState = { schemaVersion: 1, lastModified: "", tasks: [] };
     let loadedLastModified = null;
     let loadedFileMtime = null;
     let selectedTaskId = null;
     let isCreatingTask = false;
+    let isDragging = false;
     let activeTab = "kanban";
     let specMarkdown = "";
+    let skillsCache = [];
+    let selectedSkillName = null;
+    let memoryDocsCache = [];
+    let selectedMemoryPath = null;
     let syncTimer = null;
 
     const DB_NAME = "AntigravityStudioDB";
@@ -298,7 +350,7 @@
           id: t.id.trim(),
           title: t.title.trim(),
           column: t.column,
-          agent: typeof t.agent === "string" && t.agent.trim() ? t.agent.trim() : "hydrogen",
+          agent: typeof t.agent === "string" && t.agent.trim() ? t.agent.trim() : "worker",
           difficulty: typeof t.difficulty === "string" && t.difficulty.trim() ? t.difficulty.trim() : "Média",
           skills: normalizeSkills(t.skills),
           desc: typeof t.desc === "string" ? t.desc : "",
@@ -311,77 +363,194 @@
       };
     }
 
+    function nextTaskId(tasks) {
+      let maxNum = 0;
+      for (const t of tasks || []) {
+        const m = String(t.id || "").match(/^TASK-(\d+)$/i);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      }
+      return `TASK-${String(maxNum + 1).padStart(2, "0")}`;
+    }
+
+    async function getNestedDirectoryHandle(rootHandle, relPath, create = false) {
+      const parts = String(relPath || "").replace(/\\/g, "/").split("/").filter(p => p && p !== ".");
+      let cur = rootHandle;
+      for (const part of parts) {
+        cur = await cur.getDirectoryHandle(part, { create });
+      }
+      return cur;
+    }
+
+    function parseSpecsDirFromYaml(yamlText) {
+      const workflowMatch = yamlText.match(/^workflow:\s*\r?\n((?:[ \t]+.*\r?\n?)*)/m);
+      if (workflowMatch) {
+        const m = workflowMatch[1].match(/^\s+specs_dir:\s*["']?([^"'\r\n#]+)["']?/m);
+        if (m && m[1].trim()) return m[1].trim().replace(/\\/g, "/").replace(/\/+$/, "");
+      }
+      const anyMatch = yamlText.match(/^\s+specs_dir:\s*["']?([^"'\r\n#]+)["']?/m);
+      if (anyMatch && anyMatch[1].trim()) return anyMatch[1].trim().replace(/\\/g, "/").replace(/\/+$/, "");
+      return "_specs";
+    }
+
+    async function resolveSpecsDir() {
+      specsDirPath = "_specs";
+      if (!dirHandle) return;
+      try {
+        const agents = await dirHandle.getDirectoryHandle(".agents");
+        const yamlHandle = await agents.getFileHandle("harness.yaml");
+        const yamlText = await (await yamlHandle.getFile()).text();
+        specsDirPath = parseSpecsDirFromYaml(yamlText);
+      } catch (e) {
+        specsDirPath = "_specs";
+      }
+      document.getElementById("specs-dir-info").innerHTML = `Pasta ativa: <code>${escapeHtml(specsDirPath)}</code>`;
+    }
+
+    function parseFrontmatter(md) {
+      const m = String(md || "").match(/^---\r?\n([\s\S]*?)\r?\n---/);
+      if (!m) return { name: "", description: "" };
+      const block = m[1];
+      const nameM = block.match(/^name:\s*["']?([^"'\r\n]+)["']?/m);
+      const descM = block.match(/^description:\s*["']?(.+?)["']?\s*$/m);
+      return {
+        name: nameM ? nameM[1].trim() : "",
+        description: descM ? descM[1].trim() : ""
+      };
+    }
+
     window.addEventListener("DOMContentLoaded", async () => {
       renderKanban();
+      if (!HAS_FS_API) {
+        document.getElementById("sync-status").innerText = "Modo Importar/Exportar";
+        showBanner(
+          "warn",
+          "⚠️ Este navegador não suporta a <strong>File System Access API</strong> (<code>showDirectoryPicker</code>). Use <strong>Chrome/Edge</strong> para sincronizar direto com a pasta, ou use os botões <strong>Importar / Exportar</strong> na barra lateral."
+        );
+        return;
+      }
       try {
         const saved = await getSavedHandle();
         if (saved) {
-          const opts = { mode: "readwrite" };
-          if ((await saved.queryPermission(opts)) === "granted" || (await saved.requestPermission(opts)) === "granted") {
+          const perm = await saved.queryPermission({ mode: "readwrite" });
+          if (perm === "granted") {
             dirHandle = saved;
-            onConnected();
+            await onConnected();
             return;
           }
+          pendingHandle = saved;
+          document.getElementById("sync-status").innerText = `Aguardando permissão: ${saved.name}`;
+          showBanner(
+            "info",
+            `🔄 Projeto anterior encontrado: <strong>${escapeHtml(saved.name)}</strong>. Clique para reconectar (política de segurança do navegador).`,
+            `Reconectar ${saved.name}`,
+            reconnectSavedDirectory
+          );
+          return;
         }
       } catch (e) {
-        console.warn("Auto-reconexão falhou:", e);
+        console.warn("Verificação de handle salvo falhou:", e);
       }
       document.getElementById("sync-status").innerText = "Pasta não conectada";
     });
 
-    async function connectDirectory() {
+    async function reconnectSavedDirectory() {
+      if (!pendingHandle) return connectDirectory();
       try {
-        dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
-        await saveHandle(dirHandle);
-        onConnected();
+        const perm = await pendingHandle.requestPermission({ mode: "readwrite" });
+        if (perm === "granted") {
+          dirHandle = pendingHandle;
+          pendingHandle = null;
+          clearBanner();
+          await onConnected();
+        } else {
+          showBanner("warn", "⚠️ Permissão negada para reconectar a pasta anterior. Selecione novamente.");
+        }
       } catch (e) {
-        console.warn("Seleção cancelada:", e);
+        showBanner("error", `❌ Falha ao reconectar: ${escapeHtml(e.message)}`);
       }
     }
 
-    function onConnected() {
+    async function connectDirectory() {
+      if (!HAS_FS_API) {
+        showBanner(
+          "warn",
+          "⚠️ Este navegador não suporta acesso direto a pastas. Use <strong>Chrome/Edge</strong> ou importe o <code>board.json</code> pelo botão <strong>⬆ Importar</strong>."
+        );
+        return;
+      }
+      try {
+        dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+        await saveHandle(dirHandle);
+        clearBanner();
+        await onConnected();
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+        showBanner("error", `❌ Não foi possível abrir a pasta: ${escapeHtml(e.message || e)}`);
+      }
+    }
+
+    async function onConnected() {
       document.getElementById("btn-connect").innerText = `📁 ${dirHandle.name}`;
       document.getElementById("sync-status").innerText = `Conectado: ${dirHandle.name}`;
-      loadWorkspaceData();
+      await resolveSpecsDir();
+      await loadWorkspaceData(true);
       if (syncTimer) clearInterval(syncTimer);
       syncTimer = setInterval(() => {
-        if (!selectedTaskId && !isCreatingTask) loadWorkspaceData();
+        if (!isDragging && !selectedTaskId && !isCreatingTask) {
+          loadWorkspaceData(false);
+        }
       }, 3500);
     }
 
-    async function loadWorkspaceData() {
+    async function loadWorkspaceData(forceRefresh) {
       if (!dirHandle) return;
-      await Promise.all([loadBoardJson(), loadSpecMarkdown()]);
+      await resolveSpecsDir();
+      await Promise.all([
+        loadBoardJson(forceRefresh),
+        loadSpecMarkdown(),
+        forceRefresh || activeTab === "skills" ? loadSkills() : Promise.resolve(),
+        forceRefresh || activeTab === "memory" ? loadMemoryDocs() : Promise.resolve()
+      ]);
       document.getElementById("last-sync-time").innerText = `Sincronizado: ${new Date().toLocaleTimeString()}`;
     }
 
-    async function loadBoardJson() {
+    async function loadBoardJson(forceRefresh) {
       try {
-        const specs = await dirHandle.getDirectoryHandle("_specs");
+        const specs = await getNestedDirectoryHandle(dirHandle, specsDirPath, false);
         let fileHandle;
         try {
           fileHandle = await specs.getFileHandle("board.json");
         } catch (notFound) {
           showBanner(
             "warn",
-            "⚠️ <strong>_specs/board.json</strong> não encontrado neste projeto.",
-            "Inicializar _specs/board.json",
+            `⚠️ <strong>${escapeHtml(specsDirPath)}/board.json</strong> não encontrado neste projeto.`,
+            `Inicializar ${specsDirPath}/board.json`,
             initializeBoardJson
           );
           return;
         }
         const file = await fileHandle.getFile();
+        if (!forceRefresh && loadedFileMtime !== null && file.lastModified === loadedFileMtime) {
+          return;
+        }
         const text = await file.text();
         let parsed;
         try {
           parsed = JSON.parse(text);
         } catch (jsonErr) {
-          showBanner("error", `❌ <strong>_specs/board.json</strong> corrompido (JSON inválido): ${escapeHtml(jsonErr.message)}. Arquivo preservado.`);
+          showBanner("error", `❌ <strong>${escapeHtml(specsDirPath)}/board.json</strong> corrompido (JSON inválido): ${escapeHtml(jsonErr.message)}. Arquivo preservado.`);
           return;
         }
         const schemaErr = validateBoardSchema(parsed);
         if (schemaErr) {
-          showBanner("error", `❌ Erro de schema em <strong>_specs/board.json</strong>: ${escapeHtml(schemaErr)} Arquivo preservado.`);
+          showBanner("error", `❌ Erro de schema em <strong>${escapeHtml(specsDirPath)}/board.json</strong>: ${escapeHtml(schemaErr)} Arquivo preservado.`);
+          return;
+        }
+        if (!forceRefresh && loadedLastModified !== null && parsed.lastModified === loadedLastModified) {
+          loadedFileMtime = file.lastModified;
           return;
         }
 
@@ -391,32 +560,102 @@
         loadedFileMtime = file.lastModified;
         renderKanban();
       } catch (e) {
-        console.warn("Erro lendo _specs/board.json:", e);
-        showBanner("error", `❌ Não foi possível acessar a pasta <strong>_specs/</strong>: ${escapeHtml(e.message)}`);
+        if (e && e.name === "NotFoundError") {
+          showBanner(
+            "warn",
+            `⚠️ Pasta <strong>${escapeHtml(specsDirPath)}/</strong> não encontrada neste projeto.`,
+            `Criar ${specsDirPath}/board.json`,
+            initializeBoardJson
+          );
+          return;
+        }
+        showBanner("error", `❌ Não foi possível acessar <strong>${escapeHtml(specsDirPath)}/</strong>: ${escapeHtml(e.message)}`);
       }
     }
 
     async function initializeBoardJson() {
       if (!dirHandle) return;
-      const specs = await dirHandle.getDirectoryHandle("_specs", { create: true });
+      const specs = await getNestedDirectoryHandle(dirHandle, specsDirPath, true);
       const fileHandle = await specs.getFileHandle("board.json", { create: true });
       const initial = { schemaVersion: 1, lastModified: new Date().toISOString(), tasks: [] };
       const writable = await fileHandle.createWritable();
       await writable.write(JSON.stringify(initial, null, 2) + "\n");
       await writable.close();
-      await loadBoardJson();
+      await loadBoardJson(true);
     }
 
     async function loadSpecMarkdown() {
       try {
-        const specs = await dirHandle.getDirectoryHandle("_specs");
+        const specs = await getNestedDirectoryHandle(dirHandle, specsDirPath, false);
         const fileHandle = await specs.getFileHandle("SPEC.md");
-        const file = await fileHandle.getFile();
-        specMarkdown = await file.text();
+        specMarkdown = await (await fileHandle.getFile()).text();
       } catch (e) {
         specMarkdown = "";
       }
       if (activeTab === "spec") renderSpecViewer();
+    }
+
+    async function loadSkills() {
+      const items = [];
+      try {
+        const agents = await dirHandle.getDirectoryHandle(".agents");
+        const skillsDir = await agents.getDirectoryHandle("skills");
+        for await (const [name, handle] of skillsDir.entries()) {
+          if (handle.kind !== "directory") continue;
+          try {
+            const mdHandle = await handle.getFileHandle("SKILL.md");
+            const content = await (await mdHandle.getFile()).text();
+            const fm = parseFrontmatter(content);
+            items.push({ name, displayName: fm.name || name, description: fm.description || "(sem description)", content });
+          } catch (err) {
+            // ignora pasta sem SKILL.md
+          }
+        }
+      } catch (e) {
+        // projeto ainda sem .agents/skills
+      }
+      skillsCache = items.sort((a, b) => a.name.localeCompare(b.name));
+      if (activeTab === "skills") renderSkillsView();
+    }
+
+    async function loadMemoryDocs() {
+      const docs = [];
+      try {
+        const agents = await dirHandle.getDirectoryHandle(".agents");
+        for (const fname of ["PROJECT_BRAIN.md", "HARNESS_FEEDBACK.md"]) {
+          try {
+            const fh = await agents.getFileHandle(fname);
+            const content = await (await fh.getFile()).text();
+            docs.push({ path: `.agents/${fname}`, title: fname, subtitle: "Memória local", content });
+          } catch (e) {}
+        }
+        try {
+          const expDir = await agents.getDirectoryHandle("experience");
+          try {
+            const tplHandle = await expDir.getFileHandle("EXPERIENCE.template.md");
+            docs.push({
+              path: ".agents/experience/EXPERIENCE.template.md",
+              title: "EXPERIENCE.template.md",
+              subtitle: "Template Harness²",
+              content: await (await tplHandle.getFile()).text()
+            });
+          } catch (e) {}
+          for await (const [domName, domHandle] of expDir.entries()) {
+            if (domHandle.kind !== "directory") continue;
+            try {
+              const idxHandle = await domHandle.getFileHandle("INDEX.md");
+              docs.push({
+                path: `.agents/experience/${domName}/INDEX.md`,
+                title: `INDEX.md (${domName})`,
+                subtitle: "Experience Library",
+                content: await (await idxHandle.getFile()).text()
+              });
+            } catch (e) {}
+          }
+        } catch (e) {}
+      } catch (e) {}
+      memoryDocsCache = docs;
+      if (activeTab === "memory") renderMemoryView();
     }
 
     function renderKanban() {
@@ -431,7 +670,7 @@
             </div>
             <div style="flex:1;">
               ${colTasks.map(t => `
-                <div class="card" draggable="true" ondragstart="drag(event, '${escapeHtml(t.id)}')" onclick="openTaskModal('${escapeHtml(t.id)}')">
+                <div class="card" draggable="true" ondragstart="drag(event, '${escapeHtml(t.id)}')" ondragend="dragEnd()" onclick="openTaskModal('${escapeHtml(t.id)}')">
                   <div style="display:flex; justify-content:space-between; align-items:center;">
                     <span class="badge" style="background:#070a12;">${escapeHtml(t.id)}</span>
                     <span style="font-size:0.7rem; color:var(--muted);">${escapeHtml(t.difficulty)}</span>
@@ -454,20 +693,16 @@
     }
 
     function renderSafeInline(escapedText) {
-      return escapedText.replace(/`([^`]+)`/g, "<code>$1</code>");
+      return escapedText
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     }
 
-    function renderSpecViewer() {
-      const viewer = document.getElementById("spec-viewer");
-      if (!specMarkdown.trim()) {
-        viewer.innerHTML = `<p style="color:var(--muted);">Nenhum arquivo <code>_specs/SPEC.md</code> encontrado no projeto conectado.</p>`;
-        return;
-      }
-      const lines = specMarkdown.split(/\r?\n/);
-      let html = [];
+    function markdownToHtml(md) {
+      const lines = String(md || "").split(/\r?\n/);
+      const html = [];
       let inCode = false;
       let inList = false;
-
       for (const rawLine of lines) {
         if (rawLine.trim().startsWith("```")) {
           if (inList) { html.push("</ul>"); inList = false; }
@@ -475,10 +710,7 @@
           else { html.push("</code></pre>"); inCode = false; }
           continue;
         }
-        if (inCode) {
-          html.push(escapeHtml(rawLine) + "\n");
-          continue;
-        }
+        if (inCode) { html.push(escapeHtml(rawLine) + "\n"); continue; }
         const safe = escapeHtml(rawLine);
         if (/^###\s+/.test(rawLine)) {
           if (inList) { html.push("</ul>"); inList = false; }
@@ -489,9 +721,9 @@
         } else if (/^#\s+/.test(rawLine)) {
           if (inList) { html.push("</ul>"); inList = false; }
           html.push(`<h1>${renderSafeInline(safe.replace(/^#\s+/, ""))}</h1>`);
-        } else if (/^\s*-\s+/.test(rawLine)) {
+        } else if (/^\s*[-*]\s+/.test(rawLine)) {
           if (!inList) { html.push("<ul>"); inList = true; }
-          const item = safe.replace(/^\s*-\s+/, "")
+          const item = safe.replace(/^\s*[-*]\s+/, "")
             .replace(/^\[x\]\s*/i, "✅ ")
             .replace(/^\[\s\]\s*/, "⬜ ");
           html.push(`<li>${renderSafeInline(item)}</li>`);
@@ -502,25 +734,94 @@
       }
       if (inList) html.push("</ul>");
       if (inCode) html.push("</code></pre>");
-      viewer.innerHTML = html.join("\n");
+      return html.join("\n");
+    }
+
+    function renderSpecViewer() {
+      const viewer = document.getElementById("spec-viewer");
+      if (!specMarkdown.trim()) {
+        viewer.innerHTML = `<p style="color:var(--muted);">Nenhum arquivo <code>${escapeHtml(specsDirPath)}/SPEC.md</code> encontrado no projeto conectado.</p>`;
+        return;
+      }
+      viewer.innerHTML = markdownToHtml(specMarkdown);
+    }
+
+    function renderSkillsView() {
+      const listEl = document.getElementById("skills-list");
+      const detailEl = document.getElementById("skill-detail");
+      if (!skillsCache.length) {
+        listEl.innerHTML = `<p style="font-size:0.8rem; color:var(--muted); padding:8px;">Nenhuma skill encontrada em <code>.agents/skills/</code>.</p>`;
+        detailEl.innerHTML = `<p style="color:var(--muted);">Conecte um projeto inicializado com <code>setup.ps1</code> / <code>init.sh</code>.</p>`;
+        return;
+      }
+      if (!selectedSkillName || !skillsCache.some(s => s.name === selectedSkillName)) {
+        selectedSkillName = skillsCache[0].name;
+      }
+      listEl.innerHTML = skillsCache.map(s => `
+        <button type="button" class="list-item ${s.name === selectedSkillName ? "active" : ""}" onclick="selectSkill('${escapeHtml(s.name)}')">
+          <div class="title">⚡ ${escapeHtml(s.name)}</div>
+          <div class="desc">${escapeHtml(s.description)}</div>
+        </button>
+      `).join("");
+      const active = skillsCache.find(s => s.name === selectedSkillName);
+      detailEl.innerHTML = active ? markdownToHtml(active.content) : "";
+    }
+
+    function selectSkill(name) {
+      selectedSkillName = name;
+      renderSkillsView();
+    }
+
+    function renderMemoryView() {
+      const listEl = document.getElementById("memory-list");
+      const detailEl = document.getElementById("memory-detail");
+      if (!memoryDocsCache.length) {
+        listEl.innerHTML = `<p style="font-size:0.8rem; color:var(--muted); padding:8px;">Nenhum documento de memória encontrado em <code>.agents/</code>.</p>`;
+        detailEl.innerHTML = `<p style="color:var(--muted);">Conecte um projeto inicializado com <code>setup.ps1</code> / <code>init.sh</code>.</p>`;
+        return;
+      }
+      if (!selectedMemoryPath || !memoryDocsCache.some(d => d.path === selectedMemoryPath)) {
+        selectedMemoryPath = memoryDocsCache[0].path;
+      }
+      listEl.innerHTML = memoryDocsCache.map(d => `
+        <button type="button" class="list-item ${d.path === selectedMemoryPath ? "active" : ""}" onclick="selectMemoryDoc('${escapeHtml(d.path)}')">
+          <div class="title">🧠 ${escapeHtml(d.title)}</div>
+          <div class="desc">${escapeHtml(d.subtitle)} · <code>${escapeHtml(d.path)}</code></div>
+        </button>
+      `).join("");
+      const active = memoryDocsCache.find(d => d.path === selectedMemoryPath);
+      detailEl.innerHTML = active ? markdownToHtml(active.content) : "";
+    }
+
+    function selectMemoryDoc(path) {
+      selectedMemoryPath = path;
+      renderMemoryView();
     }
 
     function switchTab(tab) {
       activeTab = tab;
       document.getElementById("tab-kanban").classList.toggle("active", tab === "kanban");
       document.getElementById("tab-spec").classList.toggle("active", tab === "spec");
+      document.getElementById("tab-skills").classList.toggle("active", tab === "skills");
+      document.getElementById("tab-memory").classList.toggle("active", tab === "memory");
       document.getElementById("kanban-board").style.display = tab === "kanban" ? "grid" : "none";
       document.getElementById("spec-viewer").style.display = tab === "spec" ? "block" : "none";
+      document.getElementById("skills-view").classList.toggle("active", tab === "skills");
+      document.getElementById("memory-view").classList.toggle("active", tab === "memory");
       if (tab === "spec") renderSpecViewer();
+      if (tab === "skills") { if (dirHandle) loadSkills(); else renderSkillsView(); }
+      if (tab === "memory") { if (dirHandle) loadMemoryDocs(); else renderMemoryView(); }
     }
 
     // DRAG AND DROP
     function allowDrop(ev) { ev.preventDefault(); ev.currentTarget.classList.add("drag-over"); }
     function leaveDrop(ev) { ev.currentTarget.classList.remove("drag-over"); }
-    function drag(ev, id) { ev.dataTransfer.setData("text/plain", id); }
+    function drag(ev, id) { isDragging = true; ev.dataTransfer.setData("text/plain", id); }
+    function dragEnd() { isDragging = false; }
     async function drop(ev, targetColId) {
       ev.preventDefault();
       ev.currentTarget.classList.remove("drag-over");
+      isDragging = false;
       const taskId = ev.dataTransfer.getData("text/plain");
       await mutateBoard(board => {
         const idx = board.tasks.findIndex(t => t.id === taskId);
@@ -531,14 +832,20 @@
       });
     }
 
-    // CONCORRÊNCIA OTIMISTA + VALIDAÇÃO DE SCHEMA
+    // CONCORRÊNCIA OTIMISTA + MODO FALLBACK EM MEMÓRIA
     async function mutateBoard(mutator) {
       if (!dirHandle) {
-        alert("Conecte a pasta do projeto antes de alterar o quadro.");
+        const nextBoard = normalizeBoard(boardState);
+        const changed = mutator(nextBoard);
+        if (!changed) return;
+        nextBoard.lastModified = new Date().toISOString();
+        boardState = nextBoard;
+        renderKanban();
+        showBanner("info", "ℹ️ Alteração aplicada em memória. Clique em <strong>⬇ Exportar</strong> para salvar o <code>board.json</code> ou conecte uma pasta no Chrome/Edge.");
         return;
       }
       try {
-        const specs = await dirHandle.getDirectoryHandle("_specs");
+        const specs = await getNestedDirectoryHandle(dirHandle, specsDirPath, false);
         const fileHandle = await specs.getFileHandle("board.json");
         const diskFile = await fileHandle.getFile();
         const diskText = await diskFile.text();
@@ -552,7 +859,7 @@
 
         if (loadedLastModified !== null &&
             (diskData.lastModified !== loadedLastModified || diskFile.lastModified !== loadedFileMtime)) {
-          showBanner("warn", "⚠️ Conflito externo detectado: <strong>_specs/board.json</strong> foi alterado por outro processo. O quadro foi recarregado sem sobrescrever.");
+          showBanner("warn", `⚠️ Conflito externo detectado: <strong>${escapeHtml(specsDirPath)}/board.json</strong> foi alterado por outro processo. O quadro foi recarregado sem sobrescrever.`);
           boardState = normalizeBoard(diskData);
           loadedLastModified = boardState.lastModified;
           loadedFileMtime = diskFile.lastModified;
@@ -567,7 +874,7 @@
         nextBoard.lastModified = new Date().toISOString();
         const nextErr = validateBoardSchema(nextBoard);
         if (nextErr) {
-          alert("Erro de validação: " + nextErr);
+          showBanner("error", `❌ Erro de validação: ${escapeHtml(nextErr)}`);
           return;
         }
 
@@ -575,11 +882,46 @@
         await writable.write(JSON.stringify(nextBoard, null, 2) + "\n");
         await writable.close();
 
-        await loadBoardJson();
+        await loadBoardJson(true);
       } catch (e) {
-        console.error("Erro ao gravar _specs/board.json:", e);
-        alert("Não foi possível gravar _specs/board.json: " + e.message);
+        showBanner("error", `❌ Não foi possível gravar <strong>${escapeHtml(specsDirPath)}/board.json</strong>: ${escapeHtml(e.message)}`);
       }
+    }
+
+    async function importBoardFile(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const schemaErr = validateBoardSchema(parsed);
+        if (schemaErr) {
+          showBanner("error", `❌ Schema inválido no arquivo importado: ${escapeHtml(schemaErr)}`);
+          return;
+        }
+        boardState = normalizeBoard(parsed);
+        loadedLastModified = boardState.lastModified;
+        clearBanner();
+        renderKanban();
+        showBanner("info", `✅ Importado <strong>${escapeHtml(file.name)}</strong> (${boardState.tasks.length} tarefa(s)).`);
+      } catch (e) {
+        showBanner("error", `❌ Falha ao ler JSON importado: ${escapeHtml(e.message)}`);
+      }
+    }
+
+    function exportBoardJson() {
+      const payload = {
+        schemaVersion: 1,
+        lastModified: boardState.lastModified || new Date().toISOString(),
+        tasks: boardState.tasks
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "board.json";
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     function openNewTaskModal() {
@@ -587,10 +929,10 @@
       selectedTaskId = null;
       document.getElementById("m-task-id-badge").innerText = "NOVA";
       document.getElementById("m-title-display").innerText = "Criar Nova Tarefa";
-      document.getElementById("m-task-id").value = `TASK-${String(boardState.tasks.length + 1).padStart(2, "0")}`;
+      document.getElementById("m-task-id").value = nextTaskId(boardState.tasks);
       document.getElementById("m-task-id").disabled = false;
       document.getElementById("m-task-col").value = "backlog";
-      document.getElementById("m-task-agent").value = "hydrogen";
+      document.getElementById("m-task-agent").value = "worker";
       document.getElementById("m-task-difficulty").value = "Média";
       document.getElementById("m-task-skills").value = "";
       document.getElementById("m-task-title").value = "";
@@ -616,7 +958,14 @@
       document.getElementById("m-task-id").value = t.id;
       document.getElementById("m-task-id").disabled = true;
       document.getElementById("m-task-col").value = t.column;
-      document.getElementById("m-task-agent").value = t.agent;
+      const agentSelect = document.getElementById("m-task-agent");
+      if (!Array.from(agentSelect.options).some(o => o.value === t.agent)) {
+        const opt = document.createElement("option");
+        opt.value = t.agent;
+        opt.textContent = t.agent;
+        agentSelect.appendChild(opt);
+      }
+      agentSelect.value = t.agent;
       document.getElementById("m-task-difficulty").value = t.difficulty;
       document.getElementById("m-task-skills").value = t.skills.join(", ");
       document.getElementById("m-task-title").value = t.title;
@@ -640,13 +989,16 @@
     async function saveTaskModal() {
       const id = document.getElementById("m-task-id").value.trim();
       const title = document.getElementById("m-task-title").value.trim();
-      if (!id || !title) return alert("Informe ID e título da tarefa.");
+      if (!id || !title) {
+        showBanner("warn", "⚠️ Informe ID e título da tarefa.");
+        return;
+      }
 
       const payload = {
         id,
         title,
         column: document.getElementById("m-task-col").value,
-        agent: document.getElementById("m-task-agent").value.trim() || "hydrogen",
+        agent: document.getElementById("m-task-agent").value.trim() || "worker",
         difficulty: document.getElementById("m-task-difficulty").value.trim() || "Média",
         skills: normalizeSkills(document.getElementById("m-task-skills").value),
         desc: document.getElementById("m-task-desc").value.trim(),
@@ -664,7 +1016,7 @@
       await mutateBoard(board => {
         if (creating) {
           if (board.tasks.some(t => t.id === payload.id)) {
-            alert(`Já existe uma tarefa com ID ${payload.id}.`);
+            showBanner("error", `❌ Já existe uma tarefa com ID <strong>${escapeHtml(payload.id)}</strong>.`);
             return false;
           }
           board.tasks.push(payload);
@@ -695,7 +1047,10 @@
 
     async function rejectTaskAction() {
       const fb = document.getElementById("m-task-feedback").value.trim();
-      if (!fb) return alert("Informe o motivo da reprovação para orientar a IA.");
+      if (!fb) {
+        showBanner("warn", "⚠️ Informe o motivo da reprovação para orientar a IA.");
+        return;
+      }
       const targetId = selectedTaskId;
       if (!targetId) return;
       closeModal();
@@ -722,7 +1077,9 @@
       });
     }
 
-    function manualReload() { loadWorkspaceData(); }
+    function manualReload() {
+      if (dirHandle) loadWorkspaceData(true);
+    }
   </script>
 </body>
 </html>

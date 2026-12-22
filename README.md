@@ -1,18 +1,19 @@
 # ⚡ Antigravity Harness
 
-Harness de engenharia de software para o **Google Antigravity**, otimizado para a **hierarquia Gemini 4** com separação estrita de contextos entre **Flutter (Mobile)**, **React Native (Expo)** e **Web & Landing Pages**.
+Harness de engenharia de software para o **Google Antigravity** (agnóstico de modelo, política `inherit`), com separação estrita de contextos entre **Flutter (Mobile)**, **React Native (Expo)** e **Web & Landing Pages**.
 
 ---
 
-## 🧠 Hierarquia Gemini 4
+## 🧠 Papéis Agnósticos de Modelo (`inherit`)
 
-O harness divide o ciclo de desenvolvimento em três camadas para maximizar qualidade e velocidade sem poluir a janela de contexto:
+O harness **não escolhe nem força modelos**: todos os papéis e subagentes herdam o modelo selecionado por você na IDE Antigravity (`Model: "inherit"`):
 
-| Camada | Modelo Sugerido | Papel Principal | Workflow / Ação |
+| Papel | Subagente (`c5`) | Responsabilidade Principal | Workflow / Ação |
 |---|---|---|---|
-| **Arquitetura** | **Gemini 4 Carbon** | Raciocínio profundo, modelagem de dados e contratos técnicos | Executa `core/workflows/plan.md` gerando a `_specs/SPEC.md` fechada |
-| **Orquestração** | **Gemini 4 Argon** | Coordenação, decomposição de tarefas e resolução de conflitos | Executa `core/workflows/orchestrate.md` disparando subagentes |
-| **Execução** | **Gemini 4 Hydrogen** | Workers de baixa latência em workspaces isolados (`branch`/`share`) | Implementação atômica paralela de components, repositórios e testes |
+| **Arquiteto** | `architect` | Requisitos, modelagem de dados e contratos técnicos | Executa `core/workflows/plan.md` gerando `<specs_dir>/SPEC.md` |
+| **Orquestrador** | `orchestrator` | Coordenação, ondas TDD, `board.json` e revisão de diffs | Executa `core/workflows/orchestrate.md` despachando subagentes |
+| **Worker** | `worker` | Execução atômica paralela em workspaces isolados (`branch`/`share`) | Implementação de fatias verticais, componentes e testes |
+| **QA Independente** | `qa-independent` | Verificação somente leitura no SO real (`Autor ≠ Verificador`) | Roda `verify.{ps1,sh}` multi-stack e emite `Laudo QA Independente` |
 
 ---
 
@@ -85,11 +86,11 @@ antigravity-harness/
 ├── core/                                # Núcleo compartilhado independente de stack
 │   ├── GEMINI.base.md                   # Protocolo base pt-BR, subagentes e verification gate
 │   ├── skills/                          # antigravity-skill-orchestrator, spec-discovery, skill-creator, harness-evolver
-│   ├── sub_agents/                      # c5: architect-carbon, orchestrator-argon, worker-hydrogen, qa-independent
+│   ├── sub_agents/                      # c5: architect, orchestrator, worker, qa-independent (copiados para .agents/sub_agents/)
 │   ├── templates/                       # board.json, PROJECT_BRAIN.md, HARNESS_FEEDBACK.md, EXPERIENCE.md, DESIGN_SYSTEM.md
 │   └── workflows/
-│       ├── plan.md                      # Workflow Carbon: Geração da SPEC.md
-│       └── orchestrate.md               # Workflow Argon: Despacho paralelo Hydrogen (RED -> GREEN)
+│       ├── plan.md                      # Workflow Arquiteto: Geração da SPEC.md
+│       └── orchestrate.md               # Workflow Orquestrador: Ondas TDD RED -> GREEN -> review -> done
 ├── bridge/                              # Runtime bridge Python (zero deps) para upstream/harness2
 │   ├── harness2_bridge.py               # validate | export | record-experience | run-demo
 │   └── scripts/verify_harness.py        # c7: auditoria estrutural leve + hook Codex
@@ -125,21 +126,20 @@ antigravity-harness/
 
 ## 🔄 Fluxo de Desenvolvimento no Antigravity
 
-1. **Fase 1: Especificação (Carbon)**
-   - Selecione o modelo **Carbon**.
+1. **Fase 1: Especificação (`architect`)**
    - Solicite: *"Execute o workflow plan.md para a funcionalidade [Nome]"*.
-   - O Carbon cria `_specs/SPEC.md` com contratos, checklist e tarefas atômicas sem tocar no código de produção.
+   - Gera `<specs_dir>/SPEC.md` com contratos, checklist e tarefas atômicas sem tocar no código de produção.
 
-2. **Fase 2: Orquestração e Paralelismo (Argon + Hydrogen)**
-   - Mude para o modelo **Argon**.
-   - Solicite: *"Execute o workflow orchestrate.md para a SPEC.md aprovada"*.
-   - O Argon quebra a spec em ondas de dependência e despacha subagentes **Hydrogen** em paralelo via `invoke_subagent`.
+2. **Fase 2: Orquestração e Paralelismo (`orchestrator` + `worker`)**
+   - Após aprovar o Stop Gate, solicite: *"Execute o workflow orchestrate.md para a SPEC.md aprovada"*.
+   - Quebra a spec em ondas de dependência e despacha subagentes `worker` em paralelo via `invoke_subagent` (`Model: "inherit"`).
 
-3. **Fase 3: Loop Obrigatório de Verificação (Verification Gate)**
-   - **Flutter**: execute `.agents/scripts/verify.ps1` (Windows) ou `.agents/scripts/verify.sh` (Linux/macOS/CI), que rodam `dart analyze` e `flutter test -j 1`.
-   - **React Native**: `npx tsc --noEmit`, `npm run lint` e `npm test -- --ci --watchAll=false`.
-   - **Web**: `npm run lint` e `npm run build`.
-   - Tarefas só são concluídas com código de saída 0 em todas as validações.
+3. **Fase 3: Verification Gate Multi-Stack (`qa-independent`)**
+   - Execute `.agents/scripts/verify.ps1` (Windows) ou `.agents/scripts/verify.sh` (Linux/macOS/CI), que detectam automaticamente a stack:
+     - **Flutter (`pubspec.yaml`):** Design System Gate, `dart format`, `dart analyze`, `flutter test -j 1`.
+     - **React Native (`package.json` com `expo`/`react-native`):** `tsc --noEmit`, `npm run lint`, `npm test -- --ci --watchAll=false`.
+     - **Web (`package.json`):** `tsc --noEmit`, `npm run lint`, `npm run build` (+ `npm test` se configurado).
+   - Tarefas só são concluídas após `Laudo QA Independente` aprovado e exit code 0.
 
 ---
 
@@ -173,7 +173,7 @@ py bridge/harness2_bridge.py run-demo --profile flutter --output runs/h2-demo --
 | `c1` | System Prompt | `core/GEMINI.base.md` |
 | `c2` | Guardrails | `profiles/<stack>/GEMINI.<stack>.md` |
 | `c3` | Memory | `.agents/PROJECT_BRAIN.md` + `.agents/experience/` (`EXPERIENCE.md` / `INDEX.md`) |
-| `c4` | Tool Guidance | `.agents/mcp.json` + `profiles/<stack>/profile.yaml` |
+| `c4` | Tool Guidance | `.agents/mcp_config.json` (+ `.agents/mcp.json`) + `profiles/<stack>/profile.yaml` |
 | `c5` | Subagents | `core/sub_agents/*/AGENT.md` |
 | `c6` | Skills | `core/skills/` (4) + `profiles/flutter/skills/` (24) / `profiles/react-native/skills/` (5) / `profiles/web-sites/skills/` (3) |
 | `c7` | Scripts | `.agents/scripts/verify.{ps1,sh}` + `bridge/scripts/verify_harness.py` |

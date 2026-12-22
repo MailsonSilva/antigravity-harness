@@ -1,6 +1,6 @@
-# Workflow: Planejamento Arquitetural (Carbon / SPEC)
+# Workflow: Planejamento Arquitetural (`architect` / SPEC)
 
-**Modelo recomendado**: Gemini 4 Carbon (Alta capacidade de raciocínio e síntese).
+**Política de Modelo**: `inherit` (usa o modelo selecionado por você na IDE Antigravity).
 **Gatilho**: **Automático por padrão** (`workflow.require_plan: true` em `.agents/harness.yaml`) para qualquer pedido que altere arquivos.
 - **Ajuste pequeno/médio:** apresentar **Micro-Plano inline no chat** (perguntas/premissas, arquivos alvo, Guardrails Negativos, estratégia `RED → GREEN`, plano de QA Independente e pedido explícito de confirmação) sem exigir arquivo longo.
 - **Feature nova / refatoração estrutural:** executar o fluxo completo abaixo com `spec-discovery`.
@@ -50,7 +50,7 @@ Escrever uma **Micro-Spec** enxuta (uma fatia vertical por vez, legível em ~2 m
 ## 4. Guardrails Negativos (Fora de Escopo / Não Tocar)
 - Arquivos, módulos e contratos existentes que NÃO devem ser alterados pelos subagentes.
 
-## 5. Matriz de Tarefas Atômicas (TDD First → Para o Orquestrador Argon)
+## 5. Matriz de Tarefas Atômicas (TDD First → Para o Orquestrador)
 - [ ] `TASK-01`: [Base/Contratos] - Entidades, interfaces e schemas.
 - [ ] `TASK-02`: [Fase RED] - Testes unitários/widget mapeados 1:1 dos critérios da Seção 6.
 - [ ] `TASK-03`: [Fase GREEN] - Implementação mínima (Data/Presentation) para passar nos testes da `TASK-02`.

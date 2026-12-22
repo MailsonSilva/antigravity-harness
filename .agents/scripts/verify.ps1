@@ -1,4 +1,4 @@
-﻿# ==============================================================================
+# ==============================================================================
 # Antigravity Harness - Verificação Unificada de Qualidade (Windows / Linux / macOS)
 # Executa Design System Gate, dart format, análise estática e suíte de testes (-j 1)
 # ==============================================================================
@@ -104,9 +104,102 @@ foreach ($candidateYaml in @(
 
 $YamlConfig = if ($HarnessYamlPath) { Get-HarnessYamlLists -YamlPath $HarnessYamlPath } else { @{ design_system_dirs = @(); design_system_ignore = @() } }
 
+$hasPubspec = Test-Path (Join-Path $targetDirAbs "pubspec.yaml")
+$hasPackageJson = Test-Path (Join-Path $targetDirAbs "package.json")
+
 Push-Location $targetDir
 
 try {
+    if (-not $hasPubspec -and $hasPackageJson) {
+        $pkgRaw = Get-Content -Path "package.json" -Raw -Encoding UTF8
+        $pkg = $pkgRaw | ConvertFrom-Json
+        $deps = @{}
+        if ($pkg.dependencies) {
+            foreach ($p in $pkg.dependencies.PSObject.Properties) { $deps[$p.Name] = $true }
+        }
+        if ($pkg.devDependencies) {
+            foreach ($p in $pkg.devDependencies.PSObject.Properties) { $deps[$p.Name] = $true }
+        }
+        $isReactNative = $deps.ContainsKey("expo") -or $deps.ContainsKey("react-native")
+        $stackLabel = if ($isReactNative) { "React Native / Expo" } else { "Web / Node.js" }
+        Write-Host "📦 Stack detectada automaticamente: $stackLabel ($targetDir)" -ForegroundColor Cyan
+
+        $hasLintScript = ($pkg.scripts -and ($pkg.scripts.PSObject.Properties.Name -contains "lint"))
+        $hasTestScript = ($pkg.scripts -and ($pkg.scripts.PSObject.Properties.Name -contains "test"))
+        $hasBuildScript = ($pkg.scripts -and ($pkg.scripts.PSObject.Properties.Name -contains "build"))
+
+        if (-not $SkipLint) {
+            if (Test-Path "tsconfig.json") {
+                Write-Host "`n[1/3] Executando checagem TypeScript (npx tsc --noEmit)..." -ForegroundColor Yellow
+                npx tsc --noEmit
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host "❌ Falha na checagem TypeScript." -ForegroundColor Red
+                    exit $LASTEXITCODE
+                }
+                Write-Host "✔ TypeScript sem erros." -ForegroundColor Green
+            } else {
+                Write-Host "`n[1/3] tsconfig.json não encontrado (pulando tsc)." -ForegroundColor DarkGray
+            }
+
+            if ($hasLintScript) {
+                Write-Host "`n[2/3] Executando lint (npm run lint)..." -ForegroundColor Yellow
+                npm run lint
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host "❌ Falha no lint." -ForegroundColor Red
+                    exit $LASTEXITCODE
+                }
+                Write-Host "✔ Lint aprovado." -ForegroundColor Green
+            } else {
+                Write-Host "`n[2/3] Script 'lint' ausente em package.json (pulando lint)." -ForegroundColor DarkGray
+            }
+        } else {
+            Write-Host "`n[1/3] TypeScript ignorado (-SkipLint)." -ForegroundColor DarkGray
+            Write-Host "[2/3] Lint ignorado (-SkipLint)." -ForegroundColor DarkGray
+        }
+
+        if (-not $SkipTests) {
+            if ($isReactNative) {
+                if ($hasTestScript) {
+                    Write-Host "`n[3/3] Executando testes RN (npm test -- --ci --watchAll=false)..." -ForegroundColor Yellow
+                    npm test -- --ci --watchAll=false
+                    if ($LASTEXITCODE -ne 0) {
+                        Write-Host "❌ Falha nos testes automatizados." -ForegroundColor Red
+                        exit $LASTEXITCODE
+                    }
+                    Write-Host "✔ Testes RN aprovados." -ForegroundColor Green
+                } else {
+                    Write-Host "`n[3/3] Script 'test' ausente em package.json (pulando testes)." -ForegroundColor DarkGray
+                }
+            } else {
+                if ($hasBuildScript) {
+                    Write-Host "`n[3/3] Executando build de produção (npm run build)..." -ForegroundColor Yellow
+                    npm run build
+                    if ($LASTEXITCODE -ne 0) {
+                        Write-Host "❌ Falha no build de produção." -ForegroundColor Red
+                        exit $LASTEXITCODE
+                    }
+                    Write-Host "✔ Build de produção aprovado." -ForegroundColor Green
+                }
+                if ($hasTestScript -and ($pkg.scripts.test -notmatch "no test specified")) {
+                    Write-Host "`n[3/3+] Executando testes (npm test)..." -ForegroundColor Yellow
+                    npm test
+                    if ($LASTEXITCODE -ne 0) {
+                        Write-Host "❌ Falha nos testes automatizados." -ForegroundColor Red
+                        exit $LASTEXITCODE
+                    }
+                    Write-Host "✔ Testes aprovados." -ForegroundColor Green
+                }
+            }
+        } else {
+            Write-Host "`n[3/3] Testes/build ignorados (-SkipTests)." -ForegroundColor DarkGray
+        }
+
+        Write-Host "`n=====================================================" -ForegroundColor Green
+        Write-Host "  🎉 Gate de Qualidade ($stackLabel) Aprovado!       " -ForegroundColor Green
+        Write-Host "=====================================================" -ForegroundColor Green
+        exit 0
+    }
+
     if (-not $SkipLint) {
         # 1. Design System Gate (zero cores literais nos diretórios UI configurados/detectados)
         $configuredDirs = @()

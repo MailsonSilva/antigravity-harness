@@ -363,7 +363,7 @@ def _build_codex_agents_md(
         "- Idioma: pt-BR, direto e tecnico.\n"
         "- Stop Gate: antes de criar/editar arquivos, apresente plano e peca aprovacao explicita.\n"
         "- Fluxo: SDD (Micro-Spec) -> Tasks em `_specs/board.json` -> TDD (`RED -> GREEN`) -> QA Independente (`review` -> `done`).\n"
-        "- Subagentes: `architect-carbon`, `orchestrator-argon`, `worker-hydrogen`, `qa-independent` (somente leitura no SO real).\n"
+        "- Subagentes: `architect`, `orchestrator`, `worker`, `qa-independent` (todos `inherit`; QA somente leitura no SO real).\n"
         "- Memoria: `.agents/PROJECT_BRAIN.md` e `.agents/experience/INDEX.md`.\n"
         f"- MCPs default: {default_mcps}. Script c7: `python3 scripts/verify_harness.py`.\n\n"
         f"{stack_block}\n"

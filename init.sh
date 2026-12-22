@@ -191,12 +191,14 @@ if [ -f "$MANIFEST_PATH" ]; then
 fi
 
 # Backup de arquivos gerenciados existentes
-if [ -f "$TARGET_DIR/GEMINI.md" ] || [ -d "$WORKFLOWS_DIR" ] || [ -f "$AGENTS_DIR/mcp.json" ] || [ -f "$AGENTS_DIR/harness.yaml" ] || [ -d "$AGENTS_DIR/rules" ]; then
+if [ -f "$TARGET_DIR/GEMINI.md" ] || [ -d "$WORKFLOWS_DIR" ] || [ -d "$AGENTS_DIR/sub_agents" ] || [ -f "$AGENTS_DIR/mcp.json" ] || [ -f "$AGENTS_DIR/mcp_config.json" ] || [ -f "$AGENTS_DIR/harness.yaml" ] || [ -d "$AGENTS_DIR/rules" ]; then
     BACKUP_DIR="/tmp/harness-backup-$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$BACKUP_DIR/.agents"
     [ -f "$TARGET_DIR/GEMINI.md" ] && cp "$TARGET_DIR/GEMINI.md" "$BACKUP_DIR/GEMINI.md"
     [ -d "$WORKFLOWS_DIR" ] && cp -R "$WORKFLOWS_DIR" "$BACKUP_DIR/.agents/workflows"
+    [ -d "$AGENTS_DIR/sub_agents" ] && cp -R "$AGENTS_DIR/sub_agents" "$BACKUP_DIR/.agents/sub_agents"
     [ -f "$AGENTS_DIR/mcp.json" ] && cp "$AGENTS_DIR/mcp.json" "$BACKUP_DIR/.agents/mcp.json"
+    [ -f "$AGENTS_DIR/mcp_config.json" ] && cp "$AGENTS_DIR/mcp_config.json" "$BACKUP_DIR/.agents/mcp_config.json"
     [ -f "$AGENTS_DIR/harness.yaml" ] && cp "$AGENTS_DIR/harness.yaml" "$BACKUP_DIR/.agents/harness.yaml"
     [ -d "$AGENTS_DIR/rules" ] && cp -R "$AGENTS_DIR/rules" "$BACKUP_DIR/.agents/rules"
     [ -f "$TARGET_DIR/harness-studio.html" ] && cp "$TARGET_DIR/harness-studio.html" "$BACKUP_DIR/harness-studio.html"
@@ -217,6 +219,13 @@ mkdir -p "$AGENTS_DIR" "$WORKFLOWS_DIR" "$SKILLS_DIR" "$SPECS_DIR"
 
 echo "📦 Atualizando workflows (plan.md e orchestrate.md)..."
 cp -R "$CORE_DIR/workflows/"* "$WORKFLOWS_DIR/"
+
+if [ -d "$CORE_DIR/sub_agents" ]; then
+    echo "🤖 Atualizando subagentes canônicos (core/sub_agents)..."
+    rm -rf "$AGENTS_DIR/sub_agents"
+    mkdir -p "$AGENTS_DIR/sub_agents"
+    cp -R "$CORE_DIR/sub_agents/"* "$AGENTS_DIR/sub_agents/"
+fi
 
 echo "🧠 Instalando skills ($PROFILE_NAME)..."
 MANAGED_SKILLS=()
@@ -394,6 +403,7 @@ mcp_entry() {
     done
     printf '\n  }\n}\n'
 } > "$AGENTS_DIR/mcp.json"
+cp "$AGENTS_DIR/mcp.json" "$AGENTS_DIR/mcp_config.json"
 
 # Reconstruir SELECTED_MCP_KEYS no shell pai (subshell de redirecionamento nao propaga array)
 SELECTED_MCP_KEYS=()

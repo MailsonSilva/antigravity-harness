@@ -20,7 +20,7 @@ Describe "Test-Harness2SubmoduleAndStructure" {
         $expContent | Should Match "\*\*lesson\*\*"
         $expContent | Should Match "\*\*evidence\*\*"
 
-        foreach ($agent in @("architect-carbon", "orchestrator-argon", "worker-hydrogen", "qa-independent")) {
+        foreach ($agent in @("architect", "orchestrator", "worker", "qa-independent")) {
             $agentFile = Join-Path $RepoRoot "core\sub_agents\$agent\AGENT.md"
             $agentFile | Should Exist
             $agentText = Get-Content -Path $agentFile -Raw -Encoding UTF8
@@ -102,5 +102,56 @@ Describe "Test-ReactNativeProfileAndInteractiveSetup" {
         $setupText | Should Match 'Mandatory = \$false'
         $setupText | Should Match 'Selecione o perfil para este projeto:'
         $setupText | Should Match 'Read-Host'
+    }
+}
+
+Describe "Test-AntigravityStandardRemodel" {
+    It "remove referencias legadas de modelos fixos em GEMINI.base.md, plan.md e orchestrate.md" {
+        foreach ($rel in @("core\GEMINI.base.md", "core\workflows\plan.md", "core\workflows\orchestrate.md")) {
+            $content = Get-Content -Path (Join-Path $RepoRoot $rel) -Raw -Encoding UTF8
+            $content | Should Not Match "\b(Carbon|Argon|Hydrogen)\b|Gemini 4"
+        }
+    }
+
+    It "gera .agents/mcp_config.json, .agents/mcp.json e copia .agents/sub_agents/ no setup" {
+        $tmpDir = Join-Path $env:TEMP ("harness-std-test-" + [Guid]::NewGuid().ToString("N"))
+        New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
+        try {
+            & $SetupScript -Profile flutter -TargetDir $tmpDir | Out-Null
+            (Join-Path $tmpDir ".agents\mcp_config.json") | Should Exist
+            (Join-Path $tmpDir ".agents\mcp.json") | Should Exist
+            foreach ($agent in @("architect", "orchestrator", "worker", "qa-independent")) {
+                (Join-Path $tmpDir ".agents\sub_agents\$agent\AGENT.md") | Should Exist
+            }
+        }
+        finally {
+            Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It "detecta projeto Node/Web em verify.ps1 sem exigir pubspec.yaml" {
+        $tmpDir = Join-Path $env:TEMP ("harness-node-verify-" + [Guid]::NewGuid().ToString("N"))
+        New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
+        try {
+            [System.IO.File]::WriteAllText((Join-Path $tmpDir "package.json"), '{"name":"demo-web","scripts":{"build":"echo ok"}}', [System.Text.UTF8Encoding]::new($false))
+            $verifyScript = Join-Path $RepoRoot ".agents\scripts\verify.ps1"
+            & $verifyScript -AppPath $tmpDir -SkipLint -SkipTests | Out-Null
+            $LASTEXITCODE | Should Be 0
+        }
+        finally {
+            Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It "contem correcoes e novas abas no harness-studio.html" {
+        $html = Get-Content -Path (Join-Path $RepoRoot "harness-studio.html") -Raw -Encoding UTF8
+        $html | Should Match "isDragging"
+        $html | Should Match "function nextTaskId"
+        $html | Should Match "function getNestedDirectoryHandle"
+        $html | Should Match "tab-skills"
+        $html | Should Match "tab-memory"
+        $html | Should Match "function importBoardFile"
+        $html | Should Match "function exportBoardJson"
+        $html | Should Match "function reconnectSavedDirectory"
     }
 }

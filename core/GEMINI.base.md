@@ -50,10 +50,11 @@ Assim que o usuário aprovar o plano (e **antes** da 1ª edição de código):
 
 ---
 
-## 5. Hierarquia Gemini 4 & Delegação Paralela (Hydrogen Workers)
-- **Carbon (Reasoning / Arquitetura)**: requisitos, PRDs, modelagem de dados e `<specs_dir>/SPEC.md` fechada.
-- **Argon (Orquestrador / Execução Crítica)**: coordenação operacional, ondas TDD, despacho de workers e revisão de diffs.
-- **Hydrogen (Parallel Workers / Execução Rápida)**: fatias verticais atômicas e isoladas.
+## 5. Papéis Agnósticos de Modelo (`inherit`) & Delegação Paralela
+O harness **não força nem troca modelos**: todos os papéis e subagentes herdam o modelo escolhido por você na IDE (`Model: "inherit"`):
+- **Arquiteto (`architect`)**: requisitos, PRDs, modelagem de dados e `<specs_dir>/SPEC.md` fechada.
+- **Orquestrador (`orchestrator`)**: coordenação operacional, ondas TDD, despacho de workers e revisão de diffs.
+- **Worker (`worker`)**: fatias verticais atômicas e isoladas executadas em paralelo.
 1. **Triagem Cognitiva (`antigravity-skill-orchestrator`)**: consulte `.agents/skills/antigravity-skill-orchestrator/SKILL.md` para selecionar `TypeName` (`self` ou `research`), `Role` e até 2 skills aplicáveis.
 2. **Briefing Completo**: instrua leitura de `.agents/skills/<skill>/SKILL.md`, arquivos alvo, Guardrails Negativos, contrato esperado e validação local.
 3. **Isolamento**: use `branch`/`share` para workers paralelos de edição e `inherit` para leitura/QA.

@@ -34,8 +34,11 @@ Preserva `_specs/`, `.agents/PROJECT_BRAIN.md`, `.agents/HARNESS_FEEDBACK.md` e 
 /caminho/para/antigravity-harness/init.sh flutter .
 ```
 
-### Quality Gate Unificado (`verify.ps1` / `verify.sh`)
-Todo projeto instalado recebe `.agents/scripts/verify.ps1` (Windows) e `.agents/scripts/verify.sh` (Linux/macOS/CI), executando Design System Gate (lendo `design_system_dirs` / `design_system_ignore` de `.agents/harness.yaml` com auto-detecção de `lib/features`, `lib/pages`, `lib/components`, `lib/widgets`), `dart format --output=none --set-exit-if-changed .`, `dart analyze` e `flutter test -j 1`:
+### Quality Gate Unificado Multi-Stack (`verify.ps1` / `verify.sh`)
+Todo projeto instalado recebe `.agents/scripts/verify.ps1` (Windows) e `.agents/scripts/verify.sh` (Linux/macOS/CI), que detectam automaticamente a stack:
+- **Flutter (`pubspec.yaml`):** Design System Gate (`design_system_dirs` / `design_system_ignore`), `dart format --output=none --set-exit-if-changed .`, `dart analyze` e `flutter test -j 1`.
+- **React Native (`package.json` com `expo`/`react-native`):** `npx tsc --noEmit`, `npm run lint` e `npm test -- --ci --watchAll=false`.
+- **Web / Node (`package.json`):** `npx tsc --noEmit`, `npm run lint` e `npm run build` (+ `npm test` se configurado).
 ```powershell
 # Windows
 .\.agents\scripts\verify.ps1
@@ -74,15 +77,15 @@ Copie e cole no chat ao abrir o projeto no dia seguinte para retomar exatamente 
 
 ## 3. Prompts do Ciclo Diário (SDD + TDD em Ondas)
 
-### Passo 1 — Descoberta & Micro-Spec (Modelo Carbon)
+### Passo 1 — Descoberta & Micro-Spec (`architect`)
 Para toda nova funcionalidade ou refatoração média/grande:
 ```text
 Execute .agents/workflows/plan.md usando spec-discovery para a funcionalidade: [Descreva a feature]. Faça as perguntas cirúrgicas necessárias antes de gerar _specs/SPEC.md.
 ```
 *Após revisar e aprovar `_specs/SPEC.md`, avance para o Passo 2.*
 
-### Passo 2 — Execução TDD em Ondas (Modelo Argon + Workers Hydrogen)
-Roda na ordem: **Onda 1 (Contratos) → Onda 2 (Fase RED)** → **Onda 3 (Fase GREEN)** → **Onda 4 (Refactor & Verification Gate)**, sincronizando `_specs/board.json`:
+### Passo 2 — Execução TDD em Ondas (`orchestrator` + `worker`)
+Roda na ordem: **Onda 1 (Contratos) → Onda 2 (Fase RED)** → **Onda 3 (Fase GREEN)** → **Onda 4 (`QA Independente`)**, sincronizando `<specs_dir>/board.json` com `Model: "inherit"`:
 ```text
 Execute .agents/workflows/orchestrate.md para _specs/SPEC.md aprovada. Respeite os Guardrails Negativos e atualize _specs/board.json a cada onda.
 ```

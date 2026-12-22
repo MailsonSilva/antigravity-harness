@@ -1,13 +1,14 @@
-# Workflow: Orquestração e Execução Concorrente (Argon / Hydrogen / QA Independente)
+# Workflow: Orquestração e Execução Concorrente (`orchestrator` / `worker` / `qa-independent`)
 
-**Modelo Coordenador**: Gemini 4 Argon (Orquestrador de execução crítica e resolução de conflitos).
-**Modelos dos Workers**: Gemini 4 Hydrogen (Execução rápida, pontual e paralela).
-**Agente Verificador**: `QA Independente` (2º agente limpo, somente verificação no SO real).
+**Política de Modelo**: `inherit` (todos os papéis herdam o modelo escolhido na IDE Antigravity).
+**Coordenador**: `orchestrator` (decomposição em ondas TDD, board e revisão de diffs).
+**Workers**: `worker` (execução atômica, pontual e paralela).
+**Verificador**: `qa-independent` (2º agente limpo, somente verificação no SO real).
 **Pré-requisito**: Plano (Micro-Plano inline ou `<specs_dir>/SPEC.md`) aprovado explicitamente pelo usuário no Stop Gate (`workflow.specs_dir` em `.agents/harness.yaml`, fallback `workspaces.*.specs_dir`, padrão `_specs`).
 
 ---
 
-## 1. Papel do Orquestrador Argon & Tasks Obrigatórias
+## 1. Papel do Orquestrador & Tasks Obrigatórias
 Assim que o plano for aprovado e **antes** da 1ª edição de código:
 1. **Checklist vivo no chat:** inicializar a ferramenta de steps/tasks (ex.: `update_steps`) cobrindo: `Plano aprovado` → `Tasks no board` → `Testes RED` → `Implementação GREEN` → `QA Independente no SO` → `Fechamento`.
 2. **Board persistente (`<specs_dir>/board.json`):** criar/sincronizar as tarefas `TASK-XX` (`schemaVersion: 1`, `lastModified` ISO-8601) com os campos compatíveis com `harness-studio.html`:
@@ -27,13 +28,13 @@ Assim que o plano for aprovado e **antes** da 1ª edição de código:
 
 ---
 
-## 2. Protocolo de Despacho para Subagentes Hydrogen (Ondas 1–3)
+## 2. Protocolo de Despacho para Subagentes Worker (Ondas 1–3)
 
 Para cada tarefa elegível da onda atual:
-1. Invoque um subagente via `invoke_subagent` com `TypeName: "self"` (ou `"research"` para exploração), com `Workspace: "branch"`/`"share"` ou `"inherit"` (quando arquivos forem estritamente disjuntos).
+1. Invoque um subagente via `invoke_subagent` com `TypeName: "self"` (ou `"research"` para exploração), `Model: "inherit"`, e `Workspace: "branch"`/`"share"` ou `"inherit"` (quando arquivos forem estritamente disjuntos).
 2. Forneça um briefing focado:
    ```markdown
-   Você é um executor Hydrogen para a tarefa: [TASK-ID: Nome].
+   Você é um worker executor para a tarefa: [TASK-ID: Nome].
    Arquivos alvo:
    - [caminho/do/arquivo_1]
 
@@ -52,7 +53,7 @@ Para cada tarefa elegível da onda atual:
 
 ## 3. Onda 4 — QA Independente no SO Real (Autor ≠ Verificador)
 
-Quando as tarefas estiverem em `review` (e `workflow.independent_qa: true` em `.agents/harness.yaml`), o Argon **deve** despachar um 2º agente limpo via `invoke_subagent`:
+Quando as tarefas estiverem em `review` (e `workflow.independent_qa: true` em `.agents/harness.yaml`), o Orquestrador **deve** despachar um 2º agente limpo via `invoke_subagent`:
 - `TypeName`: `"self"`
 - `Role`: `"QA Independente"`
 - `Workspace`: `"inherit"` (lê exatamente o estado real do workspace após as edições, no mesmo SO do usuário).

@@ -142,11 +142,96 @@ is_ignored_path() {
     return 1
 }
 
+HAS_PUBSPEC="false"
+HAS_PACKAGE_JSON="false"
+[ -f "$TARGET_DIR_ABS/pubspec.yaml" ] && HAS_PUBSPEC="true"
+[ -f "$TARGET_DIR_ABS/package.json" ] && HAS_PACKAGE_JSON="true"
+
 pushd "$TARGET_DIR" >/dev/null
 cleanup() {
     popd >/dev/null || true
 }
 trap cleanup EXIT
+
+if [ "$HAS_PUBSPEC" = "false" ] && [ "$HAS_PACKAGE_JSON" = "true" ]; then
+    IS_RN="false"
+    if grep -qE '"(expo|react-native)"[[:space:]]*:' package.json; then
+        IS_RN="true"
+        STACK_LABEL="React Native / Expo"
+    else
+        STACK_LABEL="Web / Node.js"
+    fi
+    echo "📦 Stack detectada automaticamente: $STACK_LABEL ($TARGET_DIR)"
+
+    HAS_LINT="false"
+    HAS_TEST="false"
+    HAS_BUILD="false"
+    grep -qE '"lint"[[:space:]]*:' package.json && HAS_LINT="true"
+    grep -qE '"test"[[:space:]]*:' package.json && HAS_TEST="true"
+    grep -qE '"build"[[:space:]]*:' package.json && HAS_BUILD="true"
+
+    if [ "$SKIP_LINT" = "false" ]; then
+        if [ -f "tsconfig.json" ]; then
+            echo ""
+            echo "[1/3] Executando checagem TypeScript (npx tsc --noEmit)..."
+            npx tsc --noEmit
+            echo "✔ TypeScript sem erros."
+        else
+            echo ""
+            echo "[1/3] tsconfig.json não encontrado (pulando tsc)."
+        fi
+
+        if [ "$HAS_LINT" = "true" ]; then
+            echo ""
+            echo "[2/3] Executando lint (npm run lint)..."
+            npm run lint
+            echo "✔ Lint aprovado."
+        else
+            echo ""
+            echo "[2/3] Script 'lint' ausente em package.json (pulando lint)."
+        fi
+    else
+        echo ""
+        echo "[1/3] TypeScript ignorado (--skip-lint)."
+        echo "[2/3] Lint ignorado (--skip-lint)."
+    fi
+
+    if [ "$SKIP_TESTS" = "false" ]; then
+        if [ "$IS_RN" = "true" ]; then
+            if [ "$HAS_TEST" = "true" ]; then
+                echo ""
+                echo "[3/3] Executando testes RN (npm test -- --ci --watchAll=false)..."
+                npm test -- --ci --watchAll=false
+                echo "✔ Testes RN aprovados."
+            else
+                echo ""
+                echo "[3/3] Script 'test' ausente em package.json (pulando testes)."
+            fi
+        else
+            if [ "$HAS_BUILD" = "true" ]; then
+                echo ""
+                echo "[3/3] Executando build de produção (npm run build)..."
+                npm run build
+                echo "✔ Build de produção aprovado."
+            fi
+            if [ "$HAS_TEST" = "true" ] && ! grep -q "no test specified" package.json; then
+                echo ""
+                echo "[3/3+] Executando testes (npm test)..."
+                npm test
+                echo "✔ Testes aprovados."
+            fi
+        fi
+    else
+        echo ""
+        echo "[3/3] Testes/build ignorados (--skip-tests)."
+    fi
+
+    echo ""
+    echo "====================================================="
+    echo "  🎉 Gate de Qualidade ($STACK_LABEL) Aprovado!       "
+    echo "====================================================="
+    exit 0
+fi
 
 if [ "$SKIP_LINT" = "false" ]; then
     # 1. Design System Gate

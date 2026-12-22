@@ -295,7 +295,7 @@ try {
         }
     }
 
-    $BackupCandidates = @("GEMINI.md", ".agents\workflows", ".agents\mcp.json", ".agents\harness.yaml", ".agents\rules", "harness-studio.html")
+    $BackupCandidates = @("GEMINI.md", ".agents\workflows", ".agents\sub_agents", ".agents\mcp.json", ".agents\mcp_config.json", ".agents\harness.yaml", ".agents\rules", "harness-studio.html")
     $HasExisting = $false
     foreach ($c in $BackupCandidates) {
         if (Test-Path (Join-Path $TargetDir $c)) { $HasExisting = $true; break }
@@ -344,6 +344,22 @@ try {
         $destFile = Join-Path $WorkflowsDir $_.Name
         Copy-Item -Path $_.FullName -Destination $destFile -Force
         $ManagedFiles += @{ path = ".agents/workflows/$($_.Name)"; sha256 = (Get-FileSha256 $destFile) }
+    }
+
+    # 4.1 Copiar Subagentes Canônicos (core/sub_agents -> .agents/sub_agents)
+    $SubAgentsSourceDir = Join-Path $CoreDir "sub_agents"
+    if (Test-Path $SubAgentsSourceDir) {
+        $SubAgentsDestDir = Join-Path $AgentsDir "sub_agents"
+        if (Test-Path $SubAgentsDestDir) { Remove-Item -Path $SubAgentsDestDir -Recurse -Force }
+        New-Item -ItemType Directory -Path $SubAgentsDestDir -Force | Out-Null
+        Get-ChildItem -Path $SubAgentsSourceDir -Directory | ForEach-Object {
+            $dstAgentDir = Join-Path $SubAgentsDestDir $_.Name
+            Copy-Item -Path $_.FullName -Destination $dstAgentDir -Recurse -Force
+            $dstAgentMd = Join-Path $dstAgentDir "AGENT.md"
+            if (Test-Path $dstAgentMd) {
+                $ManagedFiles += @{ path = ".agents/sub_agents/$($_.Name)/AGENT.md"; sha256 = (Get-FileSha256 $dstAgentMd) }
+            }
+        }
     }
 
     # 5. Copiar Skills (core/skills + profiles/<perfil>/skills) preservando skills customizadas do usuário
@@ -422,9 +438,15 @@ try {
         }
     }
     $McpJsonObj = @{ mcpServers = $SelectedMcps }
+    $McpJsonContent = $McpJsonObj | ConvertTo-Json -Depth 6
     $McpJsonPath = Join-Path $AgentsDir "mcp.json"
-    Write-Utf8NoBom -Path $McpJsonPath -Content ($McpJsonObj | ConvertTo-Json -Depth 6)
+    Write-Utf8NoBom -Path $McpJsonPath -Content $McpJsonContent
     $ManagedFiles += @{ path = ".agents/mcp.json"; sha256 = (Get-FileSha256 $McpJsonPath) }
+
+    # Padrão oficial Google Antigravity (mcp_config.json) mantido em paridade
+    $McpConfigPath = Join-Path $AgentsDir "mcp_config.json"
+    Write-Utf8NoBom -Path $McpConfigPath -Content $McpJsonContent
+    $ManagedFiles += @{ path = ".agents/mcp_config.json"; sha256 = (Get-FileSha256 $McpConfigPath) }
 
     # 7.1 Gerar/sincronizar .agents/harness.yaml (preservando workflow e workspaces customizados)
     $HarnessYamlPath = Join-Path $AgentsDir "harness.yaml"
