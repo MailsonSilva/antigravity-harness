@@ -276,4 +276,29 @@ Describe "Test-RefinedPlanningAndTaskTriageContract" {
         $orch | Should Match "priority"
         $orch | Should Match "Ordem escolhida no Stop Gate"
     }
+
+    It "possui workflow prd.md e template multi-stack com estrategia visual, prototipo e MCP opcional" {
+        $prdWf = Get-Content -Path (Join-Path $RepoRoot "core\workflows\prd.md") -Raw -Encoding UTF8
+        $prdTpl = Get-Content -Path (Join-Path $RepoRoot "core\templates\prd-template.md") -Raw -Encoding UTF8
+        $plan = Get-Content -Path $PlanWorkflowPath -Raw -Encoding UTF8
+        $sd = Get-Content -Path $SpecDiscoveryPath -Raw -Encoding UTF8
+
+        $prdTpl | Should Not Match "apps/mobile"
+        $prdTpl | Should Match "P[uú]blico-Alvo"
+        $prdTpl | Should Match "North Star Metric"
+        $prdTpl | Should Match "_references/screens/"
+        $prdTpl | Should Match "DESIGN_SYSTEM\.md"
+        $prdTpl | Should Match "mermaid"
+
+        foreach ($doc in @($prdWf, $prdTpl, $plan, $sd)) {
+            $doc | Should Match "_references/screens/"
+            $doc | Should Match "Stitch"
+            $doc | Should Match "Figma"
+            $doc | Should Match "Canva"
+            $doc | Should Match "prot[oó]tipo"
+        }
+
+        $prdWf | Should Match "Stop Gate"
+        $prdWf | Should Match "post_prd"
+    }
 }

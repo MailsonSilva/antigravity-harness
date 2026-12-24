@@ -1,4 +1,4 @@
-﻿# ==============================================================================
+# ==============================================================================
 # Antigravity Harness Setup & Update (Windows / PowerShell 5.1+)
 # Configura ou atualiza o ambiente Antigravity (v5 Modular) no projeto-alvo.
 # Uso:
@@ -628,6 +628,12 @@ $SkillsLibraryYamlSection
     $TargetBoard = Join-Path $SpecsDir "board.json"
     if ((Test-Path $BoardTemplate) -and -not (Test-Path $TargetBoard)) {
         Copy-Item -Path $BoardTemplate -Destination $TargetBoard -Force
+    }
+
+    $PrdTemplate = Join-Path $CoreDir "templates\prd-template.md"
+    $TargetPrdTemplate = Join-Path $SpecsDir "PRD.template.md"
+    if ((Test-Path $PrdTemplate) -and -not (Test-Path $TargetPrdTemplate)) {
+        Copy-Item -Path $PrdTemplate -Destination $TargetPrdTemplate -Force
     }
 
     $LegacyTaskBoardMd = Join-Path $SpecsDir "task-board.md"

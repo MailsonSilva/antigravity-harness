@@ -1,82 +1,96 @@
 ---
 project_name: "NomeDoProjeto"
 version: "0.1.0"
-date: "2026-10-01"
+date: "YYYY-MM-DD"
 status: "draft" # draft | approved | in_progress | completed
 
-# Plataformas do aplicativo (ativadas na fase de descoberta)
+# Plataforma(s) / alvos do produto (definidos na concepção)
 platforms:
-  android: true
-  ios: true
+  android: false
+  ios: false
+  web: false
+  api_backend: false
 
-# Definição tecnológica aberta decidida na descoberta
+# Decisões tecnológicas abertas (preenchidas antes do código)
 technology_choices:
-  # Estratégia de dados definida conforme a necessidade do projeto:
-  # Exemplos: local_first (SQLite, Drift, Hive, Realm) | cloud_only | hybrid_sync | serverless | rest_api | none
-  persistence_type: "to_be_decided" 
-  primary_database: "to_be_decided" # ex: sqlite, postgres, mysql, supabase, firebase, local_json, nenhum
-  backend_strategy: "to_be_decided" # ex: direct_db, custom_api, edge_functions, baas, offline_only
-
-  # Framework do app
-  mobile_framework: "flutter" # ou react_native_expo, nativo, etc.
-  styling_approach: "tokens"  # design_tokens, material3
+  stack: "to_be_decided"             # ex: flutter, react-native-expo, nextjs, api-rest
+  persistence_type: "to_be_decided"  # ex: local_first, cloud_only, hybrid_sync, serverless, none
+  primary_database: "to_be_decided"  # ex: sqlite, drift, postgres, supabase, firebase, none
+  auth_strategy: "to_be_decided"     # ex: oauth, jwt, local_pin, session, none
+  storage_strategy: "to_be_decided"  # ex: local_device, s3_r2, supabase_storage, none
+  styling_approach: "design_tokens"  # design_tokens, tailwind, nativewind, material3
 ---
 
 # PRD: {{project_name}}
 
-## 1. Visão Geral e Proposta de Valor
-- **Problema Central**: Qual é a dor ou gargalo real que o sistema resolve? Quem sofre com esse problema atualmente?
-- **Solução Proposta**: O que a solução entrega para sanar esse problema com o menor atrito possível?
-- **Público-Alvo e Persona (ICP)**: Quem utilizará ou pagará pelo produto?
-- **Métrica de Sucesso (North Star Metric)**: Qual número ou resultado valida o sucesso do projeto (ex.: usuários ativos, cadastros, conversão, tempo economizado)?
+## 1. Visão Geral, Público-Alvo e Métricas
+- **Problema Central**: Qual dor real o produto resolve e quem sofre com ela hoje?
+- **Proposta de Valor / Solução**: O que entrega com o menor atrito possível?
+- **Público-Alvo e Persona (ICP)**: Perfil, contexto de uso e nível técnico de quem vai usar/pagar.
+- **Métrica de Sucesso (North Star Metric)**: Número mensurável que valida o produto (ex.: ativação, retenção, tempo economizado, conversão).
+- **Fora de Escopo (Guardrails Negativos do Produto)**: O que **não** será feito nesta versão.
 
 ---
 
 ## 2. Definição e Justificativa de Tecnologias (Tech Stack)
-*Esta seção é preenchida pelo agente de descoberta junto ao desenvolvedor antes do início da implementação:*
-
-- **Persistência de Dados**: 
-  - *Decisão*: [ex: Iniciar 100% local com SQLite para velocidade de MVP sem custo de servidor / Usar API externa já existente / Usar Postgres na nuvem]
-  - *Justificativa*: [Por que essa escolha é ideal para o momento atual do projeto?]
-- **Autenticação e Sessão**: [Local/Pin, JWT, OAuth, sessão de dispositivo ou sem autenticação]
-- **Armazenamento de Arquivos/Imagens**: [Local no dispositivo, Bucket S3/R2 ou N/A]
+- **Stack principal** (`flutter` / `react-native` / `web-sites` / `backend`): *Decisão + justificativa curta.*
+- **Persistência de Dados**: *Decisão (ex.: local-first SQLite vs. nuvem) + justificativa.*
+- **Autenticação e Sessão**: *Decisão + requisitos de segurança.*
+- **Armazenamento de Arquivos/Imagens**: *Decisão ou N/A.*
+- **Ambientes / Flavors**: *`dev`, `staging`, `prod` e estratégia de segredos.*
 
 ---
 
-## 3. Escopo do Aplicativo Mobile (`apps/mobile`)
-
-- **Papel no Produto**:
-- **Capacidades Críticas**: [Offline-first, notificações, acesso à câmera, biometria, etc.]
-- **Plataformas**: [Android e/ou iOS, versão mínima do SO por plataforma]
-- **Matriz de Devices**: [modelos e tamanhos de tela prioritários para teste]
+## 3. Escopo de Plataformas & Restrições Não-Funcionais
+- **Plataformas-alvo e versões mínimas**: [Android / iOS / Web / Desktop / API]
+- **Capacidades críticas**: [offline-first, notificações, câmera, biometria, SEO/SSR, etc.]
+- **Performance / Acessibilidade**: [ex.: 60fps mobile, Core Web Vitals, WCAG AA, alvos de toque 44–48dp]
+- **Matriz de dispositivos / breakpoints prioritários**: [ex.: mobile 360px+, tablet, desktop 1280px+]
 
 ---
 
-## 4. Identidade Visual e Referências (`_references/`)
-- **Referências em `_references/screens/`**: Telas de inspiração para leitura pelo Stitch MCP.
-- **Paleta Preliminar & Tokens**:
-  - Tom Primário: `#XXXXXX`
-  - Tom Secundário / Destaque: `#XXXXXX`
-  - Superfície / Fundo: `#XXXXXX`
-  - Tipografia de Interface: [Inter, Roboto, Poppins, etc.]
+## 4. Identidade Visual, Referências & Protótipo (Opcional se sem UI)
+- **Design System (SSOT Visual)**: `_references/brand/DESIGN_SYSTEM.md` (cores semânticas Light/Dark, tipografia, espaçamentos, raios e componentes).
+- **Modelos de Tela / Referências Locais**: coloque prints, wireframes ou exportações em **`_references/screens/`**.
+- **Estratégia de Protótipo escolhida** *(marcar uma ou combinar)*:
+  - [ ] Seguir referências locais em `_references/screens/`
+  - [ ] Gerar protótipo rápido em HTML/SVG/wireframe antes de codar a UI
+  - [ ] Conectar MCP de design opcional (`Stitch`, `Figma`, `Canva` ou equivalente) para criar/extrair telas e tokens
+  - [ ] Seguir direto com os tokens de `_references/brand/DESIGN_SYSTEM.md`
+- **Paleta Preliminar & Tipografia**:
+  - Primária: `#XXXXXX` | Secundária: `#XXXXXX` | Superfície: `#XXXXXX`
+  - Tipografia: [Inter, Roboto, etc.]
 
 ---
 
 ## 5. Jornadas do Usuário e Épicos
 
 ### Épico 1: [Nome do Fluxo Principal]
-- **Como** [perfil de usuário],
-- **Quero** [realizar uma ação no app],
-- **Para** [atingir determinado benefício].
+- **Como** [persona / público-alvo],
+- **Quero** [ação no produto],
+- **Para** [benefício mensurável].
 
-**Critérios de Aceitação Obrigatórios**:
-- [ ] Cenário de Sucesso (Caminho Feliz).
-- [ ] Estado de Carregamento contextual (Skeleton ou loader não intrusivo).
-- [ ] Estado Vazio (Empty State) informativo e com botão de ação rápida.
-- [ ] Estado de Falha (Error State) com mensagem em pt-BR e opção de tentar novamente.
+**Critérios de Aceitação Obrigatórios (quando houver UI):**
+- [ ] `Success` (caminho feliz).
+- [ ] `Loading` (skeleton ou feedback não intrusivo).
+- [ ] `Empty` (mensagem clara + CTA de ação rápida).
+- [ ] `Error` (mensagem em pt-BR + botão de retentativa).
 
 ---
 
-## 6. Diagrama Conceitual de Arquitetura (Archify)
-- *Fluxo de dados documentado em HTML/SVG autocontido*:
-  - Componente de Entrada -> Gerenciador de Estado -> Contrato de Repositório -> Mecanismo de Dados Escolhido.
+## 6. Diagrama Conceitual de Arquitetura
+*Fluxo de dados autocontido (Mermaid ou HTML/SVG):*
+
+```mermaid
+flowchart LR
+  UI["UI / Entrada"] --> State["Estado / Controlador"]
+  State --> Domain["Domain / Casos de Uso"]
+  Domain --> Repo["Repositório / API"]
+  Repo --> Data["Banco Local / Cloud"]
+```
+
+---
+
+## 7. Próximo Passo (Fatiamento Técnico)
+- Aprovar este PRD no **Stop Gate** (dispara gatilho `post_prd` do `harness-evolver`).
+- Fatiar o primeiro épico em uma Micro-Spec enxuta (`<specs_dir>/SPEC.md`) via `.agents/workflows/plan.md`.

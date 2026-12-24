@@ -20,7 +20,9 @@ Mapear integralmente os requisitos de negócio, contratos de dados, dependência
 - Ler `.agents/harness.yaml` (se existir) para identificar `workflow` (`stop_gate`, `require_plan`, `require_tasks`, `independent_qa`, `qa_device_check`, `specs_dir`), `workspaces`, `design_system_dirs` e `state_management`.
 - Ler `.agents/PROJECT_BRAIN.md` (se existir) para respeitar invariantes ativas e padrões depreciados.
 - Ler `.agents/experience/INDEX.md` (se existir) e PRD existente em `<specs_dir>/` (ex.: `PRD.md`, se houver) para reutilizar lições aprendidas e não contradizer requisitos já definidos.
-- Verificar `_references/brand/DESIGN_SYSTEM.md` (se a feature envolver UI): confirmar se já está preenchido; se ainda estiver como template, extrair tokens das telas em `_references/screens/` ou preparar perguntas no Passo 2 antes de planejar componentes visuais.
+- Verificar `_references/brand/DESIGN_SYSTEM.md` e **`_references/screens/`** (se a feature envolver UI):
+  - Confirmar se `DESIGN_SYSTEM.md` já está preenchido ou ainda é template (`[Nome do App]`), e se há imagens/wireframes em `_references/screens/`.
+  - Se ainda não houver direção visual fechada, incluir no Passo 2 a pergunta opcional sobre **estratégia visual & protótipo**: (a) basear-se em `_references/screens/`, (b) gerar protótipo rápido em HTML/SVG/wireframe, (c) conectar um MCP de design opcional (`Stitch`, `Figma` ou `Canva`) para criar/ler telas e tokens, ou (d) seguir direto com os tokens do `DESIGN_SYSTEM.md` (sem travar quem não usa MCP).
 - Ler arquivos de configuração do projeto (`pubspec.yaml` ou `package.json`) para detectar a stack real (ex: `Provider`, `Riverpod`, `Bloc`, `Dio`, `http`, `sqflite`, `Supabase`, `integration_test`, `patrol`) sem assumir bibliotecas não declaradas.
 - Inspecionar a estrutura existente de diretórios e contratos já estabelecidos.
 - Identificar dependências de persistência (ex: SQLite local, Supabase, API REST, FTP).

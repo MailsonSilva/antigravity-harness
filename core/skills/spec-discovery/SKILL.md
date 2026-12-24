@@ -14,9 +14,9 @@ category: Arquitetura & Produto
 ## 2. Contexto Prévio, Entrevista Cirúrgica & Design System Pré-Spec
 Antes de fechar `<specs_dir>/SPEC.md` ou planejar telas:
 1. **Leitura de Contexto:** consulte `.agents/PROJECT_BRAIN.md`, `.agents/experience/INDEX.md` e PRD existente em `<specs_dir>/` (quando presentes) para evitar contradições e repetir aprendizados já registrados.
-2. **Verificação Visual Obrigatória (`_references/brand/DESIGN_SYSTEM.md`)**:
-   - Confira se `_references/brand/DESIGN_SYSTEM.md` já está preenchido para o projeto.
-   - Se ainda estiver no estado de template (`[Nome do App]`), extraia paleta, tipografia e estilos das referências em `_references/screens/` ou faça perguntas rápidas ao usuário para defini-lo antes de iniciar a UI.
+2. **Verificação Visual, Protótipo & MCPs de Design (opcional se sem UI)**:
+   - Confira se `_references/brand/DESIGN_SYSTEM.md` já está preenchido (ou ainda está como template `[Nome do App]`) e se existem modelos/prints em **`_references/screens/`**.
+   - Se não houver referência visual fechada para uma tela nova, pergunte de forma rápida e não bloqueante se o usuário prefere: (a) usar imagens que ele colocar em `_references/screens/`, (b) gerar um protótipo rápido em HTML/SVG/wireframe antes de codar a UI, (c) conectar um MCP de design opcional (`Stitch`, `Figma` ou `Canva`) para criar/ler telas e tokens, ou (d) seguir direto com os tokens do `DESIGN_SYSTEM.md`.
 3. Formule até **3 a 5 perguntas diretas** apenas para eliminar lacunas reais que não devem ser chutadas:
    - Transições de estado e comportamento offline/erro.
    - Contratos de dados, nulabilidade e regras de negócio/cálculo.

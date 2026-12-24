@@ -338,6 +338,9 @@ fi
 if [ -f "$CORE_DIR/templates/board.json" ] && [ ! -f "$SPECS_DIR/board.json" ]; then
     cp "$CORE_DIR/templates/board.json" "$SPECS_DIR/board.json"
 fi
+if [ -f "$CORE_DIR/templates/prd-template.md" ] && [ ! -f "$SPECS_DIR/PRD.template.md" ]; then
+    cp "$CORE_DIR/templates/prd-template.md" "$SPECS_DIR/PRD.template.md"
+fi
 if [ -f "$SPECS_DIR/task-board.md" ]; then
     echo "⚠️ Detectado '_specs/task-board.md' legado (preservado). A governança v5 usa '_specs/board.json'; recomenda-se arquivar o arquivo antigo para evitar ambiguidade."
 fi

@@ -18,4 +18,4 @@ Antes de editar arquivos (**Stop Gate ativo**):
 
 ## 3. Verificação Inicial
 - Rodar `.\.agents\scripts\verify.ps1` (Windows) ou `./.agents/scripts/verify.sh` (Linux/macOS) confirmando exit code `0`.
-- Registrar decisões iniciais em `.agents/PROJECT_BRAIN.md` e seguir para o primeiro PRD via `executive` + `plan.md`.
+- Registrar decisões iniciais em `.agents/PROJECT_BRAIN.md` e seguir para o primeiro PRD via `executive` + `.agents/workflows/prd.md` (antes de fatiar o Épico 1 em `.agents/workflows/plan.md`).
