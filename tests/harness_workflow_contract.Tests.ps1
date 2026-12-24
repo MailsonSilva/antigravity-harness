@@ -163,7 +163,7 @@ Describe "Test-AiSquadPipelineContract" {
 
         $board.schemaVersion | Should Be 1
         @($board.tasks).Count | Should Be 0
-        foreach ($field in @("state", "branch", "worktree", "commit_sha", "qa_status", "qa_sha", "review_status", "review_sha", "retry_count")) {
+        foreach ($field in @("state", "difficulty", "priority", "branch", "worktree", "commit_sha", "qa_status", "qa_sha", "review_status", "review_sha", "retry_count")) {
             $board.taskTemplate.PSObject.Properties.Name -contains $field | Should Be $true
         }
     }
@@ -246,5 +246,34 @@ Describe "Test-HarnessStudioRetrocompat" {
         $validateBody | Should Not Match "if \(!t\.qaStatus\)"
         $validateBody | Should Not Match "if \(!t\.qaEvidence\)"
         $validateBody | Should Not Match "if \(!t\.owner\)"
+    }
+}
+
+Describe "Test-RefinedPlanningAndTaskTriageContract" {
+    It "exige leitura de experience/INDEX.md e PRD, Pedido Refinado, difficulty/priority e escolha de ordem no Stop Gate" {
+        $base = Get-Content -Path $GeminiBasePath -Raw -Encoding UTF8
+        $plan = Get-Content -Path $PlanWorkflowPath -Raw -Encoding UTF8
+        $sd = Get-Content -Path $SpecDiscoveryPath -Raw -Encoding UTF8
+        $orch = Get-Content -Path $OrchestrateWorkflowPath -Raw -Encoding UTF8
+
+        foreach ($doc in @($plan, $sd)) {
+            $doc | Should Match "experience/INDEX\.md"
+            $doc | Should Match "PRD"
+            $doc | Should Match "Pedido Refinado"
+            $doc | Should Match "Dificuldade"
+            $doc | Should Match "Prioridade"
+            $doc | Should Match "low"
+            $doc | Should Match "medium"
+            $doc | Should Match "high"
+        }
+
+        $base | Should Match "Pedido Refinado"
+        $base | Should Match "difficulty"
+        $base | Should Match "priority"
+        $base | Should Match "escolher por qual come[cç]ar"
+        $plan | Should Match "escolher por quais come[cç]ar"
+        $orch | Should Match "difficulty"
+        $orch | Should Match "priority"
+        $orch | Should Match "Ordem escolhida no Stop Gate"
     }
 }

@@ -14,7 +14,8 @@ Assim que o plano for aprovado e **antes** da 1ª edição de código:
 2. **Checklist vivo no chat:** inicializar a ferramenta de steps/tasks (ex.: `update_steps`) cobrindo: `Plano aprovado` → `Tasks no board` → `Testes RED` → `Implementação GREEN` → `QA Independente + Review` → `PR_READY`.
 3. **Board persistente (`<specs_dir>/board.json`):** criar/sincronizar as tarefas `TASK-XX` (`schemaVersion: 1`, `lastModified` ISO-8601) preservando compatibilidade com `harness-studio.html`:
    - Campos Studio (`schemaVersion: 1`): `id`, `title`, `column` (`"backlog"` → `"red"` → `"green"` → `"review"` → `"done"`), `owner` (`"author"` | `"worker"` | `"qa-independent"` | `"reviewer"`), `qaStatus` (`"pending"` | `"approved"` | `"rejected"`), `qaEvidence`, `updatedAt`.
-   - Campos Esteira AI Squad: `state`, `branch` (`"squad/<card-id>"`), `worktree` (`".worktrees/<card-id>"`), `commit_sha`, `qa_status`, `qa_sha`, `review_status`, `review_sha` e `retry_count` (inicia em `0`).
+   - Campos Esteira AI Squad: `state`, `difficulty` (`"low"` | `"medium"` | `"high"`), `priority` (`"P1"` | `"P2"` | `"P3"`), `branch` (`"squad/<card-id>"`), `worktree` (`".worktrees/<card-id>"`), `commit_sha`, `qa_status`, `qa_sha`, `review_status`, `review_sha` e `retry_count` (inicia em `0`).
+   - **Ordem escolhida no Stop Gate:** respeite o recorte/ordem de `TASK-XX` definido pelo usuário na aprovação (ex.: executar apenas um subconjunto ou priorizar por dificuldade/dependência); caso não especificado, siga a ordem da matriz de `<specs_dir>/SPEC.md`.
 4. **Máquina de Estados Obrigatória (mapeada sobre `column`):**
    - `TODO` (`backlog`): card criado aguardando refinamento.
    - `REFINING` (`backlog`): `architect` fecha dúvidas de negócio, Guardrails Negativos e critérios verificáveis.

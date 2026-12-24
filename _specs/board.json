@@ -15,6 +15,8 @@
     "title": "",
     "column": "backlog",
     "state": "TODO",
+    "difficulty": "medium",
+    "priority": "P2",
     "owner": "author",
     "branch": "squad/TASK-XX",
     "worktree": ".worktrees/TASK-XX",

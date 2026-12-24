@@ -32,11 +32,12 @@ Respeite a configuração `workflow:` em `.agents/harness.yaml` (padrão de fáb
 O planejamento é ativo por padrão, sem depender de invocação manual de `workflows/plan.md`:
 - **Ajuste pequeno/médio (Micro-Plano inline no chat):**
   Antes de editar, apresente:
-  1. `Perguntas / Lacunas` (máx. 3–5 perguntas diretas se houver ambiguidade real; caso contrário, liste as premissas assumidas).
-  2. `Arquivos alvo` (criar/alterar) e `Guardrails Negativos (Não tocar)`.
-  3. `Estratégia de Teste (RED → GREEN)` indicando qual teste será criado/atualizado.
-  4. `Plano de QA Independente` (comandos que o 2º agente executará no SO).
-  5. Pedido explícito de confirmação (*"Posso criar as tasks e iniciar?"*).
+  1. `Pedido Refinado` (2–3 linhas consolidando o objetivo após ler contexto, memória e código).
+  2. `Perguntas / Lacunas` (máx. 3–5 perguntas diretas se houver ambiguidade real; caso contrário, liste as premissas assumidas).
+  3. `Arquivos alvo` (criar/alterar) e `Guardrails Negativos (Não tocar)`.
+  4. `Estratégia de Teste (RED → GREEN)` indicando qual teste será criado/atualizado.
+  5. `Plano de QA Independente` (comandos que o 2º agente executará no SO).
+  6. `Fila de Tarefas & Confirmação`: liste as `TASK-XX` com `difficulty` (`low|medium|high`) e pergunte se aprova executar todas na ordem ou prefere escolher por qual começar.
 - **Feature nova / refatoração estrutural:** execute o fluxo completo de `.agents/workflows/plan.md` + `spec-discovery`, gerando `<specs_dir>/SPEC.md` (ou arquivo numerado quando `specs_dir` for `docs/specs/`) antes de qualquer código.
 
 ---
@@ -46,7 +47,7 @@ Assim que o usuário aprovar o plano (e **antes** da 1ª edição de código):
 1. **Checklist vivo no chat** (ex.: `update_steps`, quando disponível), cobrindo explicitamente: `Plano aprovado` → `Tasks no board` → `Testes RED` → `Implementação GREEN` → `QA Independente no SO` → `Fechamento`.
 2. **Board persistente (`<specs_dir>/board.json`):** crie entradas `TASK-XX` compatíveis com `harness-studio.html`:
    - `id` (`"TASK-XX"`), `title`, `column` (`"backlog"` → `"red"` → `"green"` → `"review"` → `"done"`), `owner` (`"author"` / `"worker"` / `"qa-independent"` / `"reviewer"`), `qaStatus` (`"pending" | "approved" | "rejected"`), `qaEvidence` (comando + exit code) e `updatedAt` / `lastModified` (ISO-8601).
-   - Campos da Esteira AI Squad: `state` (`TODO` → `REFINING` → `IN_DEV` → `DEV_READY` → `IN_VALIDATION` → `PR_READY`, ou `BLOCKED_ESCALATION` em `retry_count >= 5`), `branch` (`squad/<card-id>`), `worktree` (`.worktrees/<card-id>`), `commit_sha`, `qa_status`, `qa_sha`, `review_status`, `review_sha` e `retry_count`.
+   - Campos da Esteira AI Squad: `state` (`TODO` → `REFINING` → `IN_DEV` → `DEV_READY` → `IN_VALIDATION` → `PR_READY`, ou `BLOCKED_ESCALATION` em `retry_count >= 5`), `difficulty` (`"low" | "medium" | "high"`), `priority` (`"P1" | "P2" | "P3"`), `branch` (`squad/<card-id>`), `worktree` (`.worktrees/<card-id>`), `commit_sha`, `qa_status`, `qa_sha`, `review_status`, `review_sha` e `retry_count`.
 3. **Proibição de salto:** é proibido mover uma task diretamente de `backlog` ou `green` para `done` sem passar por `review` (`IN_VALIDATION`).
 
 ---

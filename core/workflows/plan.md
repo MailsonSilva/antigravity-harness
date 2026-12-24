@@ -19,6 +19,7 @@ Mapear integralmente os requisitos de negócio, contratos de dados, dependência
 ### Passo 1: Inspeção Prévia do Contexto
 - Ler `.agents/harness.yaml` (se existir) para identificar `workflow` (`stop_gate`, `require_plan`, `require_tasks`, `independent_qa`, `qa_device_check`, `specs_dir`), `workspaces`, `design_system_dirs` e `state_management`.
 - Ler `.agents/PROJECT_BRAIN.md` (se existir) para respeitar invariantes ativas e padrões depreciados.
+- Ler `.agents/experience/INDEX.md` (se existir) e PRD existente em `<specs_dir>/` (ex.: `PRD.md`, se houver) para reutilizar lições aprendidas e não contradizer requisitos já definidos.
 - Verificar `_references/brand/DESIGN_SYSTEM.md` (se a feature envolver UI): confirmar se já está preenchido; se ainda estiver como template, extrair tokens das telas em `_references/screens/` ou preparar perguntas no Passo 2 antes de planejar componentes visuais.
 - Ler arquivos de configuração do projeto (`pubspec.yaml` ou `package.json`) para detectar a stack real (ex: `Provider`, `Riverpod`, `Bloc`, `Dio`, `http`, `sqflite`, `Supabase`, `integration_test`, `patrol`) sem assumir bibliotecas não declaradas.
 - Inspecionar a estrutura existente de diretórios e contratos já estabelecidos.
@@ -33,6 +34,9 @@ Escrever uma **Micro-Spec** enxuta (uma fatia vertical por vez, legível em ~2 m
 
 ```markdown
 # SPEC: [Nome da Funcionalidade]
+
+## 0. Pedido Refinado (Escopo Consolidado)
+- Versão clara, enxuta e sem ambiguidade do pedido do usuário (3–5 linhas) após leitura do código, memória e PRD.
 
 ## 1. Visão Geral e Contexto de Negócio
 - Descrição concisa do objetivo (fatia vertical única).
@@ -51,10 +55,14 @@ Escrever uma **Micro-Spec** enxuta (uma fatia vertical por vez, legível em ~2 m
 - Arquivos, módulos e contratos existentes que NÃO devem ser alterados pelos subagentes.
 
 ## 5. Matriz de Tarefas Atômicas (TDD First → Para o Orquestrador)
-- [ ] `TASK-01`: [Base/Contratos] - Entidades, interfaces e schemas.
-- [ ] `TASK-02`: [Fase RED] - Testes unitários/widget mapeados 1:1 dos critérios da Seção 6.
-- [ ] `TASK-03`: [Fase GREEN] - Implementação mínima (Data/Presentation) para passar nos testes da `TASK-02`.
-- [ ] `TASK-04`: [QA Independente] - Verificação real no SO por 2º agente limpo antes de `done`.
+Classifique cada tarefa com `Dificuldade` (`low` | `medium` | `high`) e `Prioridade` (`P1` | `P2` | `P3`):
+
+| Status | ID | Tarefa | Dificuldade | Prioridade | Depende de |
+|---|---|---|---|---|---|
+| [ ] | `TASK-01` | [Base/Contratos] Entidades, interfaces e schemas | `low` | `P1` | — |
+| [ ] | `TASK-02` | [Fase RED] Testes mapeados 1:1 dos critérios da Seção 6 | `medium` | `P1` | `TASK-01` |
+| [ ] | `TASK-03` | [Fase GREEN] Implementação mínima para passar nos testes da `TASK-02` | `medium` | `P1` | `TASK-02` |
+| [ ] | `TASK-04` | [QA Independente] Verificação real no SO por 2º agente limpo antes de `done` | `low` | `P1` | `TASK-03` |
 
 ## 6. Critérios de Aceitação (Dado / Quando / Então → Teste RED 1:1)
 - Cenários principais de sucesso → `[arquivo_test.dart :: caso]`
@@ -66,8 +74,10 @@ Escrever uma **Micro-Spec** enxuta (uma fatia vertical por vez, legível em ~2 m
 - Comando de testes: `[flutter test <arquivo> | npm test]`
 ```
 
-### Passo 4: Stop Gate (Aprovação Humana) & Gatilho Pós-PRD
-Apresentar um resumo executivo da `<specs_dir>/SPEC.md` (ou do PRD / Micro-Plano inline) ao usuário e aguardar aprovação explícita antes de criar tasks ou invocar `orchestrate.md`.
+### Passo 4: Stop Gate (Aprovação Humana & Escolha da Fila)
+Apresentar o **Pedido Refinado** + resumo executivo da `<specs_dir>/SPEC.md` com a tabela `TASK-01..N | Dificuldade | Prioridade | Depende de` e perguntar explicitamente ao usuário:
+- *"Aprova executar todas as tarefas na ordem, ou prefere escolher por quais começar (ex.: apenas `TASK-01` ou priorizar `low`/`high`)?"*
+Aguardar aprovação explícita antes de criar tasks em `board.json` ou invocar `orchestrate.md`.
 
 ### Passo 5: Auto-Revisão Pós-PRD (`harness-evolver`)
 Imediatamente após a aprovação do PRD/SPEC (gatilho `post_prd`), acionar `harness-evolver` (junto ao módulo `memory`) para verificar se surgiram novas regras de domínio, lacunas recorrentes ou riscos de segurança que devam ser registrados em `.agents/PROJECT_BRAIN.md`, `.agents/HARNESS_FEEDBACK.md` ou na skill correspondente.
