@@ -85,13 +85,17 @@ Todo projeto instalado recebe `.agents/scripts/verify.ps1` (Windows) e `.agents/
 
 ---
 
-## 2. Como Iniciar uma Sessão de Trabalho (Boot de Contexto)
+## 2. Como Iniciar uma Sessão de Trabalho (Seu Tech Lead Pessoal)
 
-Copie e cole no chat ao abrir o projeto no dia seguinte para retomar exatamente de onde parou, sem desperdiçar janela de contexto:
+Chame o agente principal do projeto pelo comando padrão **`/lead`** (ou pelo nome/comando personalizado salvo em `.agents/assistant.md`):
 
 ```text
-/antigravity-skill-orchestrator Leia .agents/PROJECT_BRAIN.md, _specs/board.json e _specs/SPEC.md (se existir). Me dê um resumo curto do estado atual, invariantes ativas e qual o próximo passo recomendado antes de editar qualquer arquivo.
+/lead
 ```
+
+- **Na 1ª vez no projeto:** ele se apresenta e pergunta se você quer manter **`Lead` (`/lead`)** ou escolher outro nome, comando `/...` e tom de conversa.
+- **Para renomear a qualquer momento:** basta dizer *"muda seu nome para Atlas e o comando para /atlas"* — ele atualiza `.agents/assistant.md` e passa a obedecer em todas as sessões futuras e qualquer LLM.
+- **Para produto/ideia nova (PRD):** `Execute .agents/workflows/prd.md para [descreva sua ideia].`
 
 ---
 

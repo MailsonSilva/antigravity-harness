@@ -301,4 +301,36 @@ Describe "Test-RefinedPlanningAndTaskTriageContract" {
         $prdWf | Should Match "Stop Gate"
         $prdWf | Should Match "post_prd"
     }
+
+    It "possui assistente Tech Lead configuravel (.agents/assistant.md + lead.md) preservado no upgrade" {
+        $base = Get-Content -Path $GeminiBasePath -Raw -Encoding UTF8
+        $leadWf = Get-Content -Path (Join-Path $RepoRoot "core\workflows\lead.md") -Raw -Encoding UTF8
+        $assistantTpl = Get-Content -Path (Join-Path $RepoRoot "core\templates\assistant.md") -Raw -Encoding UTF8
+
+        $assistantTpl | Should Match '(?m)^name:\s*"Lead"'
+        $assistantTpl | Should Match '(?m)^command:\s*"/lead"'
+        $assistantTpl | Should Match '(?m)^configured:\s*false'
+        $leadWf | Should Match "\.agents/assistant\.md"
+        $leadWf | Should Match "configured:\s*true"
+        $base | Should Match "\.agents/assistant\.md"
+        $base | Should Match "workflows/lead\.md"
+
+        $tmpDir = Join-Path $env:TEMP ("harness-lead-test-" + [Guid]::NewGuid().ToString("N"))
+        New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
+        try {
+            $setup = Join-Path $RepoRoot "setup.ps1"
+            & $setup -Profile flutter -TargetDir $tmpDir | Out-Null
+            $assistantDest = Join-Path $tmpDir ".agents\assistant.md"
+            $assistantDest | Should Exist
+
+            $custom = "---`nname: `"Atlas`"`ncommand: `"/atlas`"`nconfigured: true`n---`n# Custom`n"
+            [System.IO.File]::WriteAllText($assistantDest, $custom, [System.Text.UTF8Encoding]::new($false))
+
+            & $setup -Profile flutter -TargetDir $tmpDir | Out-Null
+            [System.IO.File]::ReadAllText($assistantDest, [System.Text.UTF8Encoding]::new($false)) | Should Be $custom
+        }
+        finally {
+            Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
 }

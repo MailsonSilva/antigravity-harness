@@ -347,6 +347,9 @@ fi
 if [ -f "$CORE_DIR/templates/PROJECT_BRAIN.md" ] && [ ! -f "$AGENTS_DIR/PROJECT_BRAIN.md" ]; then
     cp "$CORE_DIR/templates/PROJECT_BRAIN.md" "$AGENTS_DIR/PROJECT_BRAIN.md"
 fi
+if [ -f "$CORE_DIR/templates/assistant.md" ] && [ ! -f "$AGENTS_DIR/assistant.md" ]; then
+    cp "$CORE_DIR/templates/assistant.md" "$AGENTS_DIR/assistant.md"
+fi
 if [ -f "$CORE_DIR/templates/HARNESS_FEEDBACK.md" ] && [ ! -f "$AGENTS_DIR/HARNESS_FEEDBACK.md" ]; then
     cp "$CORE_DIR/templates/HARNESS_FEEDBACK.md" "$AGENTS_DIR/HARNESS_FEEDBACK.md"
 fi

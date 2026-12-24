@@ -647,6 +647,12 @@ $SkillsLibraryYamlSection
         Copy-Item -Path $BrainTemplate -Destination $TargetBrain -Force
     }
 
+    $AssistantTemplate = Join-Path $CoreDir "templates\assistant.md"
+    $TargetAssistant = Join-Path $AgentsDir "assistant.md"
+    if ((Test-Path $AssistantTemplate) -and -not (Test-Path $TargetAssistant)) {
+        Copy-Item -Path $AssistantTemplate -Destination $TargetAssistant -Force
+    }
+
     $FeedbackTemplate = Join-Path $CoreDir "templates\HARNESS_FEEDBACK.md"
     $TargetFeedback = Join-Path $AgentsDir "HARNESS_FEEDBACK.md"
     if ((Test-Path $FeedbackTemplate) -and -not (Test-Path $TargetFeedback)) {

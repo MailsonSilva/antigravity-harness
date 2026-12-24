@@ -111,6 +111,8 @@ if [ "$(cat "$TMP_INSTALL/_specs/board.json")" = '{"schemaVersion":1,"lastModifi
     && [ -f "$TMP_INSTALL/.agents/sub_agents/memory/AGENT.md" ] \
     && [ -d "$TMP_INSTALL/.agents/skills_library/clean-architecture" ] \
     && [ ! -d "$TMP_INSTALL/.agents/skills/clean-architecture" ] \
+    && [ -f "$TMP_INSTALL/.agents/workflows/lead.md" ] \
+    && [ -f "$TMP_INSTALL/.agents/assistant.md" ] \
     && [ -f "$TMP_INSTALL/.agents/workflows/prd.md" ] \
     && [ -f "$TMP_INSTALL/_specs/PRD.template.md" ] \
     && [ -f "$TMP_INSTALL/.agents/workflows/auth-login.md" ] \

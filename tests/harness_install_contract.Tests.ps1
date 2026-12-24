@@ -141,10 +141,11 @@ Describe "Test-FlutterProfileParity" {
             foreach ($agent in @("executive", "architect", "orchestrator", "frontend", "backend", "worker", "qa-independent", "reviewer", "security", "memory")) {
                 (Join-Path $tmpDir ".agents\sub_agents\$agent\AGENT.md") | Should Exist
             }
-            foreach ($wf in @("prd.md", "plan.md", "orchestrate.md", "auth-login.md", "project-setup.md", "ci-cd-pipeline.md")) {
+            foreach ($wf in @("lead.md", "prd.md", "plan.md", "orchestrate.md", "auth-login.md", "project-setup.md", "ci-cd-pipeline.md")) {
                 (Join-Path $tmpDir ".agents\workflows\$wf") | Should Exist
             }
             (Join-Path $tmpDir "_specs\PRD.template.md") | Should Exist
+            (Join-Path $tmpDir ".agents\assistant.md") | Should Exist
             (Join-Path $tmpDir ".gitignore") | Should Exist
             (Get-Content -Path (Join-Path $tmpDir ".gitignore") -Raw -Encoding UTF8) | Should Match '(?m)^\.worktrees/?$'
         }
