@@ -1,12 +1,12 @@
-# ⚡ Antigravity Harness
+# ⚡ Antigravity Harness (v5 — Agnóstico de Modelo & IDE)
 
-Harness de engenharia de software para o **Google Antigravity** (agnóstico de modelo, política `inherit`), com separação estrita de contextos entre **Flutter (Mobile)**, **React Native (Expo)** e **Web & Landing Pages**.
+Harness de engenharia de software modular, **100% agnóstico de modelo e de ferramenta** (política `inherit`, sem modelo padrão), com separação estrita de contextos entre **Flutter (Mobile)**, **React Native (Expo)** e **Web & Landing Pages**. Funciona com qualquer LLM/IDE/CLI (basta escolher o nome do arquivo de entrada com `-EntryFile`/`--entry-file`, padrão aberto `AGENTS.md`).
 
 ---
 
 ## 🧠 Papéis Agnósticos de Modelo (`inherit`)
 
-O harness **não escolhe nem força modelos**: todos os papéis e subagentes herdam o modelo selecionado por você na IDE Antigravity (`Model: "inherit"`):
+O harness **não escolhe nem força modelos ou fornecedores**: todos os papéis e subagentes herdam o modelo selecionado por você na sua IDE/CLI (`inherit`):
 
 | Papel | Subagente (`c5`) | Responsabilidade Principal | Workflow / Ação |
 |---|---|---|---|
@@ -88,39 +88,35 @@ Instala apenas diretrizes, workflows e skills web:
 ```text
 antigravity-harness/
 ├── core/                                # Núcleo compartilhado independente de stack
-│   ├── GEMINI.base.md                   # Protocolo base pt-BR, subagentes e verification gate
+│   ├── AGENTS.base.md                   # Protocolo base pt-BR, Stop Gate, subagentes e verification gate
+│   ├── scripts/                         # Gates de verificação e worktrees (verify.{ps1,sh}, worktree.{ps1,sh})
 │   ├── skills/                          # antigravity-skill-orchestrator, spec-discovery, skill-creator, harness-evolver
 │   ├── sub_agents/                      # c5: executive, architect, orchestrator, frontend, backend, worker, qa-independent, reviewer, security, memory
-│   ├── templates/                       # board.json, runtime.json, PROJECT_BRAIN.md, HARNESS_FEEDBACK.md, EXPERIENCE.md, DESIGN_SYSTEM.md
+│   ├── templates/                       # board.json, runtime.json, PROJECT_BRAIN.md, HARNESS_FEEDBACK.md, EXPERIENCE.md, DESIGN_SYSTEM.md, prd-template.md
 │   └── workflows/                       # plan, orchestrate, auth-login, project-setup, ci-cd-pipeline
-├── bridge/                              # Runtime bridge Python (zero deps) para upstream/harness2
-│   ├── harness2_bridge.py               # validate | export | record-experience | run-demo
-│   └── scripts/verify_harness.py        # c7: auditoria estrutural leve + hook Codex
-├── scripts/                             # Sincronização do submodule upstream/harness2
-│   ├── sync-upstream.ps1                # Windows / PowerShell 5.1+
-│   └── sync-upstream.sh                 # Linux / macOS
-├── upstream/
-│   └── harness2/                        # Git Submodule oficial google-research/harness2 (nunca editar)
 ├── profiles/
 │   ├── flutter/                         # Perfil Mobile & SaaS Offline-First
-│   │   ├── profile.yaml                 # Manifesto de aliases, skills e MCPs (default/optional)
-│   │   ├── GEMINI.flutter.md            # Clean Architecture, 4 estados, codegen, segurança e gates
-│   │   └── skills/                      # 24 skills Dart/Flutter (arquitetura, Dio, codegen, goldens, observabilidade, etc.)
+│   │   ├── profile.yaml                 # Manifesto de aliases, skills e MCPs (rules_file: PROFILE.md)
+│   │   ├── PROFILE.md                   # Clean Architecture, 4 estados, codegen, segurança e gates
+│   │   └── skills/                      # 24 skills Dart/Flutter
 │   ├── react-native/                    # Perfil Mobile Expo / TypeScript / NativeWind
 │   │   ├── profile.yaml                 # Aliases: rn, expo | mcps.default: []
-│   │   ├── GEMINI.react-native.md       # Expo Router, Zod, TanStack Query, Zustand e EAS
-│   │   └── skills/                      # 5 skills RN (arquitetura, UI NativeWind, estado/dados, testes, release EAS)
+│   │   ├── PROFILE.md                   # Expo Router, Zod, TanStack Query, Zustand e EAS
+│   │   └── skills/                      # 5 skills RN
 │   └── web-sites/                       # Perfil Web & Landing Pages
 │       ├── profile.yaml                 # Manifesto do perfil Web
-│       ├── GEMINI.web.md                # Next.js App Router, Tailwind, Core Web Vitals e SEO
-│       └── skills/                      # web-performance-seo, web-landing-conversion, web-responsive-ui
-├── .agents/scripts/                     # Gates de verificação (verify.ps1 e verify.sh) copiados no setup
+│       ├── PROFILE.md                   # Next.js App Router, Tailwind, Core Web Vitals e SEO
+│       └── skills/                      # 3 skills Web
+├── docs/                                # Documentação de referência do harness
+├── tests/                               # Contratos automatizados (Pester + Bash)
 ├── harness-studio.html                  # Kanban visual (_specs/board.json) + leitor de SPEC.md
-├── COMANDOS.md                          # Guia operacional do dia a dia (início/fim de sessão e prompts)
-├── setup.ps1                            # Instalador/atualizador unificado para Windows
-├── init.sh                              # Instalador/atualizador unificado para Unix/macOS
+├── COMANDOS.md                          # Guia operacional do dia a dia
+├── setup.ps1                            # Instalador/atualizador para Windows (-EntryFile AGENTS.md)
+├── init.sh                              # Instalador/atualizador para Unix/macOS (--entry-file AGENTS.md)
 └── README.md
 ```
+
+> **Arquivo de entrada configurável:** por padrão, `setup.ps1` e `init.sh` geram `AGENTS.md` na raiz do projeto-alvo. Para ferramentas que esperam outro nome, passe `-EntryFile CLAUDE.md`, `-EntryFile GEMINI.md` (ou `--entry-file ...` no Bash).
 
 > 📘 **Guia prático do dia a dia:** consulte [COMANDOS.md](COMANDOS.md) (também copiado para `.agents/COMANDOS.md` em todo projeto instalado) para ver prompts prontos de início de sessão, ciclo SDD/TDD e encerramento/handoff.
 
@@ -134,7 +130,7 @@ antigravity-harness/
 
 2. **Fase 2: Orquestração e Paralelismo (`orchestrator` + `worker`)**
    - Após aprovar o Stop Gate, solicite: *"Execute o workflow orchestrate.md para a SPEC.md aprovada"*.
-   - Quebra a spec em ondas de dependência e despacha subagentes `worker` em paralelo via `invoke_subagent` (`Model: "inherit"`).
+   - Quebra a spec em ondas de dependência e despacha subagentes `worker` em paralelo (recurso nativo da sua IDE/CLI, sempre herdando o modelo ativo).
 
 3. **Fase 3: Verification Gate Multi-Stack (`qa-independent`)**
    - Execute `.agents/scripts/verify.ps1` (Windows) ou `.agents/scripts/verify.sh` (Linux/macOS/CI), que detectam automaticamente a stack:
@@ -145,38 +141,25 @@ antigravity-harness/
 
 ---
 
-## 🔗 Integração com Google Research Harness² (`upstream/harness2`)
+## 🧩 Mapa dos 8 Componentes (`c1..c8`)
 
-Este repositório consome o **[google-research/harness2](https://github.com/google-research/harness2)** como Git Submodule em `upstream/harness2/` (mantido 100% limpo para receber atualizações contínuas). O `bridge/harness2_bridge.py` conecta nossos **8 componentes (`c1..c8`)**, **skills**, **subagentes** e **Experience Library** diretamente às APIs reais do upstream (incluindo compatibilidade com Windows via shims locais sem alterar o upstream):
-
-```powershell
-# 1. Atualizar o submodule para o topo do google-research/harness2 e revalidar
-.\scripts\sync-upstream.ps1
-# (Linux/macOS: ./scripts/sync-upstream.sh)
-
-# 2. Validar todas as árvores (28 Flutter, 9 React Native, 7 Web, 4 subagentes, hooks, caps always-on)
-py bridge/harness2_bridge.py validate --profile all --surface both --jinja-safe
-
-# 3. Exportar um perfil para o formato nativo OpenCode ou Codex
-py bridge/harness2_bridge.py export --profile react-native --surface opencode --output .harness2-export/rn --jinja-safe
-
-# 4. Registrar uma lição estruturada na Experience Library (.agents/experience/)
-py bridge/harness2_bridge.py record-experience `
-  --library-root .agents/experience --domain flutter --task-id TASK-01 `
-  --profile flutter --surface opencode `
-  --cue "Quando..." --lesson "Fazer..." --evidence "Contraste observado..."
-
-# 5. Executar o loop real Propose-Probe-Compose localmente (zero credenciais)
-py bridge/harness2_bridge.py run-demo --profile flutter --output runs/h2-demo --k 1 --mode parallel
-```
-
-| Código | Componente Harness² | Caminho no `antigravity-harness` |
+| Código | Componente | Caminho no `antigravity-harness` |
 |---|---|---|
-| `c1` | System Prompt | `core/GEMINI.base.md` |
-| `c2` | Guardrails | `profiles/<stack>/GEMINI.<stack>.md` |
+| `c1` | System Prompt | `core/AGENTS.base.md` |
+| `c2` | Guardrails | `profiles/<stack>/PROFILE.md` |
 | `c3` | Memory | `.agents/PROJECT_BRAIN.md` + `.agents/experience/` (`EXPERIENCE.md` / `INDEX.md`) |
 | `c4` | Tool Guidance | `.agents/mcp_config.json` (+ `.agents/mcp.json`) + `profiles/<stack>/profile.yaml` |
 | `c5` | Subagents | `core/sub_agents/*/AGENT.md` |
 | `c6` | Skills | `core/skills/` (4) + `profiles/flutter/skills/` (24) / `profiles/react-native/skills/` (5) / `profiles/web-sites/skills/` (3) |
-| `c7` | Scripts | `.agents/scripts/verify.{ps1,sh}` + `bridge/scripts/verify_harness.py` |
-| `c8` | Plugins / Hooks | `.codex/hooks.json` (gerado na superfície Codex) |
+| `c7` | Scripts | `core/scripts/{verify,worktree}.{ps1,sh}` (copiados para `.agents/scripts/` no setup) |
+| `c8` | Hooks / Políticas | Gatilhos e workflows em `core/workflows/` |
+
+## ✅ Validação do Repositório-Fonte
+
+```powershell
+# Windows (PowerShell 5.1+) — sem dependência de Python
+Invoke-Pester .\tests\
+
+# Linux / macOS / Git Bash
+bash ./tests/verify_gate_contract.sh
+```

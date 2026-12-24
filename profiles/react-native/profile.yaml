@@ -3,7 +3,7 @@ aliases:
   - rn
   - expo
 display_name: "React Native (Expo / TypeScript / NativeWind)"
-gemini_file: GEMINI.react-native.md
+rules_file: PROFILE.md
 mcps:
   default: []
   optional:

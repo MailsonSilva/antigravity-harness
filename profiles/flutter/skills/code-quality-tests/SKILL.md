@@ -42,7 +42,7 @@ void main() {
 ```
 
 ## 3. Protocolo de QA Independente no SO Real
-Quando acionado como subagente **`QA Independente`** (`Workspace: "inherit"`):
+Quando acionado como subagente **`QA Independente`** (modo somente-verificação):
 1. **Somente Verificação:** é proibido editar arquivos de produção em `lib/` ou mascarar testes para fazê-los passar.
 2. **Nível 1 — Obrigatório (Host OS):**
    - Windows: execute `.\.agents\scripts\verify.ps1` (com `-SkipFormat` somente se explicitamente autorizado).

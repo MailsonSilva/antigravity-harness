@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$VerifyPs1 = Join-Path $RepoRoot ".agents\scripts\verify.ps1"
+$VerifyPs1 = Join-Path $RepoRoot "core\scripts\verify.ps1"
 
 function New-TempDartFixture {
     param(

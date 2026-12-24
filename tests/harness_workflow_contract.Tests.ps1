@@ -1,7 +1,7 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$GeminiBasePath = Join-Path $RepoRoot "core\GEMINI.base.md"
-$GeminiFlutterPath = Join-Path $RepoRoot "profiles\flutter\GEMINI.flutter.md"
+$GeminiBasePath = Join-Path $RepoRoot "core\AGENTS.base.md"
+$GeminiFlutterPath = Join-Path $RepoRoot "profiles\flutter\PROFILE.md"
 $OrchSkillPath = Join-Path $RepoRoot "core\skills\antigravity-skill-orchestrator\SKILL.md"
 $SpecDiscoveryPath = Join-Path $RepoRoot "core\skills\spec-discovery\SKILL.md"
 $CodeQualityPath = Join-Path $RepoRoot "profiles\flutter\skills\code-quality-tests\SKILL.md"
@@ -80,9 +80,9 @@ Describe "Test-IndependentQaContract" {
             $doc | Should Match "N[ií]vel 2"
         }
 
-        $base | Should Match "invoke_subagent"
+        $base | Should Match "subagente"
         $base | Should Match 'inherit'
-        $orchWf | Should Match "invoke_subagent"
+        $orchWf | Should Match "subagente"
         $orchWf | Should Match 'inherit'
         $orchWf | Should Match "qa_device_check"
         $orchWf | Should Match "pubspec\.yaml"
@@ -189,9 +189,9 @@ Describe "Test-AiSquadPipelineContract" {
         }
     }
 
-    It "cria, consulta status e remove git worktree via .agents/scripts/worktree.ps1" {
-        $wtPs1 = Join-Path $RepoRoot ".agents\scripts\worktree.ps1"
-        $wtSh = Join-Path $RepoRoot ".agents\scripts\worktree.sh"
+    It "cria, consulta status e remove git worktree via core/scripts/worktree.ps1" {
+        $wtPs1 = Join-Path $RepoRoot "core\scripts\worktree.ps1"
+        $wtSh = Join-Path $RepoRoot "core\scripts\worktree.sh"
         $wtPs1 | Should Exist
         $wtSh | Should Exist
 

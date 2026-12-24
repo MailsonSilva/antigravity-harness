@@ -1,11 +1,11 @@
-﻿# ==============================================================================
+# ==============================================================================
 # Antigravity Harness Setup & Update (Windows / PowerShell 5.1+)
 # Configura ou atualiza o ambiente Antigravity (v5 Modular) no projeto-alvo.
 # Uso:
 #   .\setup.ps1                                                     # modo interativo: pergunta qual stack usar
-#   .\setup.ps1 -Profile flutter      [-TargetDir <caminho>] [-WithOptionalMcps] [-InitApp]
-#   .\setup.ps1 -Profile react-native [-TargetDir <caminho>] [-WithOptionalMcps]
-#   .\setup.ps1 -Profile web          [-TargetDir <caminho>] [-Repo <owner/repo>] [-Branch main]
+#   .\setup.ps1 -Profile flutter      [-TargetDir <caminho>] [-EntryFile AGENTS.md] [-WithOptionalMcps] [-InitApp]
+#   .\setup.ps1 -Profile react-native [-TargetDir <caminho>] [-EntryFile AGENTS.md] [-WithOptionalMcps]
+#   .\setup.ps1 -Profile web          [-TargetDir <caminho>] [-EntryFile AGENTS.md] [-Repo <owner/repo>] [-Branch main]
 # ==============================================================================
 
 param(
@@ -29,6 +29,9 @@ param(
 
     [Parameter(Mandatory = $false)]
     [string]$ProjectName = "",
+
+    [Parameter(Mandatory = $false)]
+    [string]$EntryFile = "AGENTS.md",
 
     [switch]$InitApp,
 
@@ -109,7 +112,7 @@ function Parse-ProfileYaml {
         name         = ""
         aliases      = @()
         display_name = ""
-        gemini_file  = ""
+        rules_file   = ""
         mcps_default = @()
         mcps_optional = @()
         dir          = Split-Path -Parent $YamlPath
@@ -125,8 +128,12 @@ function Parse-ProfileYaml {
             $val = $Matches[2].Trim().Trim('"').Trim("'")
             $section = $key
             $subSection = ""
-            if ($key -in @("name", "display_name", "gemini_file") -and $val -ne "") {
-                $result[$key] = $val
+            if ($key -in @("name", "display_name", "rules_file", "gemini_file") -and $val -ne "") {
+                if ($key -eq "gemini_file") {
+                    if ([string]::IsNullOrWhiteSpace($result.rules_file)) { $result.rules_file = $val }
+                } else {
+                    $result[$key] = $val
+                }
             }
         }
         elseif ($line -match '^\s{2}([a-zA-Z0-9_]+):\s*(.*)$') {
@@ -265,7 +272,9 @@ try {
 
     $ProfileName = $SelectedProfile.name
     $SelectedProfileDir = $SelectedProfile.dir
-    $ProfileMd = $SelectedProfile.gemini_file
+    $ProfileMd = $SelectedProfile.rules_file
+    if ([string]::IsNullOrWhiteSpace($EntryFile)) { $EntryFile = "AGENTS.md" }
+    $EntryFile = $EntryFile.Trim()
 
     if (-not (Test-Path $TargetDir)) {
         New-Item -ItemType Directory -Path $TargetDir -Force | Out-Null
@@ -295,7 +304,8 @@ try {
         }
     }
 
-    $BackupCandidates = @("GEMINI.md", ".agents\workflows", ".agents\sub_agents", ".agents\mcp.json", ".agents\mcp_config.json", ".agents\harness.yaml", ".agents\rules", "harness-studio.html")
+    $BackupCandidates = @($EntryFile, ".agents\workflows", ".agents\sub_agents", ".agents\mcp.json", ".agents\mcp_config.json", ".agents\harness.yaml", ".agents\rules", "harness-studio.html")
+    if ($EntryFile -ne "GEMINI.md") { $BackupCandidates += "GEMINI.md" }
     $HasExisting = $false
     foreach ($c in $BackupCandidates) {
         if (Test-Path (Join-Path $TargetDir $c)) { $HasExisting = $true; break }
@@ -414,11 +424,11 @@ try {
         }
     }
 
-    # 6. Gerar GEMINI.md Unificado apenas na raiz
-    Write-Host "📝 Gerando GEMINI.md na raiz do projeto..." -ForegroundColor Green
-    $BaseMdContent = (Get-Content -Path (Join-Path $CoreDir "GEMINI.base.md") -Raw -Encoding UTF8).TrimEnd()
+    # 6. Gerar arquivo de diretrizes unificado na raiz (padrão neutro: AGENTS.md; configurável via -EntryFile)
+    Write-Host "📝 Gerando $EntryFile na raiz do projeto..." -ForegroundColor Green
+    $BaseMdContent = (Get-Content -Path (Join-Path $CoreDir "AGENTS.base.md") -Raw -Encoding UTF8).TrimEnd()
     $ProfileMdContent = (Get-Content -Path (Join-Path $SelectedProfileDir $ProfileMd) -Raw -Encoding UTF8).TrimEnd()
-    $UnifiedGeminiMd = "$BaseMdContent`n`n---`n`n$ProfileMdContent`n"
+    $UnifiedRulesMd = "$BaseMdContent`n`n---`n`n$ProfileMdContent`n"
 
     $ResolvedAppDir = "."
     if ($ProfileName -eq "flutter") {
@@ -431,12 +441,21 @@ try {
             }
         }
         $bt = [char]96
-        $UnifiedGeminiMd += "`n---`n`n## Workspace Flutter Detectado`n- Diretório do pacote Dart/Flutter: " + $bt + $ResolvedAppDir + $bt + " (execute " + $bt + "flutter test" + $bt + " e " + $bt + "dart analyze" + $bt + " a partir deste caminho).`n"
+        $UnifiedRulesMd += "`n---`n`n## Workspace Flutter Detectado`n- Diretório do pacote Dart/Flutter: " + $bt + $ResolvedAppDir + $bt + " (execute " + $bt + "flutter test" + $bt + " e " + $bt + "dart analyze" + $bt + " a partir deste caminho).`n"
     }
 
-    $TargetGeminiFile = Join-Path $TargetDir "GEMINI.md"
-    Write-Utf8NoBom -Path $TargetGeminiFile -Content $UnifiedGeminiMd
-    $ManagedFiles += @{ path = "GEMINI.md"; sha256 = (Get-FileSha256 $TargetGeminiFile) }
+    $TargetEntryFile = Join-Path $TargetDir $EntryFile
+    $TargetEntryParent = Split-Path -Parent $TargetEntryFile
+    if (-not (Test-Path $TargetEntryParent)) {
+        New-Item -ItemType Directory -Path $TargetEntryParent -Force | Out-Null
+    }
+    Write-Utf8NoBom -Path $TargetEntryFile -Content $UnifiedRulesMd
+    $EntryFileRel = $EntryFile -replace '\\', '/'
+    $ManagedFiles += @{ path = $EntryFileRel; sha256 = (Get-FileSha256 $TargetEntryFile) }
+
+    if ($EntryFileRel -ne "GEMINI.md" -and (Test-Path (Join-Path $TargetDir "GEMINI.md"))) {
+        Write-Warning "Detectado 'GEMINI.md' legado na raiz (preservado). As diretrizes v5 foram geradas em '$EntryFileRel'; revise ou remova o arquivo antigo se não for mais usado."
+    }
 
     # 7. Gerar .agents/mcp.json (MCPs pesados estritamente opt-in)
     $McpCatalog = Get-McpCatalog
@@ -571,7 +590,7 @@ $SkillsLibraryYamlSection
         $ManagedFiles += @{ path = ".agents/COMANDOS.md"; sha256 = (Get-FileSha256 $ComandosDest) }
     }
 
-    $ScriptsSourceDir = Join-Path $HarnessRoot ".agents\scripts"
+    $ScriptsSourceDir = Join-Path $CoreDir "scripts"
     if (Test-Path $ScriptsSourceDir) {
         $ScriptsDestDir = Join-Path $AgentsDir "scripts"
         New-Item -ItemType Directory -Path $ScriptsDestDir -Force | Out-Null
@@ -685,6 +704,7 @@ $SkillsLibraryYamlSection
         schemaVersion       = 1
         harnessVersion      = $HarnessVersion
         profile             = $ProfileName
+        entryFile           = $EntryFileRel
         source              = [ordered]@{
             type   = $SourceType
             repo   = $Repo
@@ -701,7 +721,7 @@ $SkillsLibraryYamlSection
 
     Write-Host "`n✅ Antigravity Harness v5 configurado com sucesso!" -ForegroundColor Cyan
     Write-Host "   - Perfil ativo: $ProfileName" -ForegroundColor White
-    Write-Host "   - Diretrizes:   $TargetGeminiFile" -ForegroundColor White
+    Write-Host "   - Diretrizes:   $TargetEntryFile" -ForegroundColor White
     Write-Host "   - Manifesto:    $ManifestPath" -ForegroundColor White
     Write-Host "   - MCPs opt-in:  $([bool]$WithOptionalMcps)`n" -ForegroundColor White
 }

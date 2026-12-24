@@ -2,7 +2,7 @@ name: web-sites
 aliases:
   - web
 display_name: "Web & Landing Pages (Next.js / Tailwind / SEO)"
-gemini_file: GEMINI.web.md
+rules_file: PROFILE.md
 mcps:
   default: []
   optional:

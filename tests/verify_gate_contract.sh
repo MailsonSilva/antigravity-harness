@@ -4,8 +4,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 INIT_SH="$REPO_ROOT/init.sh"
-VERIFY_SH="$REPO_ROOT/.agents/scripts/verify.sh"
-WORKTREE_SH="$REPO_ROOT/.agents/scripts/worktree.sh"
+VERIFY_SH="$REPO_ROOT/core/scripts/verify.sh"
+WORKTREE_SH="$REPO_ROOT/core/scripts/worktree.sh"
 
 FAILURES=0
 TMP_DIRS=()
@@ -103,6 +103,7 @@ fi
 if [ "$(cat "$TMP_INSTALL/_specs/board.json")" = '{"schemaVersion":1,"lastModified":"2026-12-01T00:00:00Z","columns":{"backlog":[{"id":"B-1"}]}}' ] \
     && [ -f "$TMP_INSTALL/_specs/task-board.md" ] \
     && [ "$(cat "$TMP_INSTALL/.agents/runtime.json")" = '{"max_concurrent_agents":4}' ] \
+    && [ -f "$TMP_INSTALL/AGENTS.md" ] \
     && [ -f "$TMP_INSTALL/.agents/scripts/worktree.sh" ] \
     && [ -f "$TMP_INSTALL/.agents/sub_agents/reviewer/AGENT.md" ] \
     && [ -f "$TMP_INSTALL/.agents/sub_agents/executive/AGENT.md" ] \

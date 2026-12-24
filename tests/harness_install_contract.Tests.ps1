@@ -79,16 +79,16 @@ Describe "Test-FlutterProfileParity" {
             $manifestPath = Join-Path $tmpDir ".agents\.harness-manifest.json"
             $mcpJsonPath = Join-Path $tmpDir ".agents\mcp.json"
             $skillsDir = Join-Path $tmpDir ".agents\skills"
-            $geminiPath = Join-Path $tmpDir "GEMINI.md"
+            $entryPath = Join-Path $tmpDir "AGENTS.md"
             $legacyWebRule = Join-Path $tmpDir ".agents\rules\web.md"
 
             $legacyWebRule | Should Not Exist
             $harnessYamlPath | Should Exist
             $manifestPath | Should Exist
             $mcpJsonPath | Should Exist
-            $geminiPath | Should Exist
+            $entryPath | Should Exist
 
-            (Get-Content -Path $geminiPath -Raw -Encoding UTF8) | Should Not Match "web_performance_seo"
+            (Get-Content -Path $entryPath -Raw -Encoding UTF8) | Should Not Match "web_performance_seo"
 
             $manifest = Get-Content -Path $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
             $yaml = Parse-HarnessYamlContract -Path $harnessYamlPath
@@ -97,6 +97,7 @@ Describe "Test-FlutterProfileParity" {
             $manifest.harnessVersion | Should Be "5.0.0"
             $yaml.profile | Should Be "flutter"
             $manifest.profile | Should Be "flutter"
+            $manifest.entryFile | Should Be "AGENTS.md"
 
             $diskSkills = @(Get-ChildItem -Path $skillsDir -Directory | Select-Object -ExpandProperty Name | Sort-Object)
             $manifestSkills = @($manifest.managedSkills | Sort-Object)
@@ -322,7 +323,7 @@ skills: []
 
 Describe "Test-PowerShellScriptsEncodingAndParse" {
     It "mantem UTF-8 BOM em setup.ps1, verify.ps1 e worktree.ps1 e zero erros de parse PS 5.1 nos scripts" {
-        foreach ($rel in @("setup.ps1", ".agents\scripts\verify.ps1", ".agents\scripts\worktree.ps1")) {
+        foreach ($rel in @("setup.ps1", "core\scripts\verify.ps1", "core\scripts\worktree.ps1")) {
             $full = Join-Path $RepoRoot $rel
             $bytes = [System.IO.File]::ReadAllBytes($full)
             ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) | Should Be $true

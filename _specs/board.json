@@ -1,5 +1,32 @@
 {
   "schemaVersion": 1,
-  "lastModified": "2026-11-24T00:00:00.000Z",
+  "lastModified": "2026-12-24T00:00:00.000Z",
+  "stateMachine": [
+    "TODO",
+    "REFINING",
+    "IN_DEV",
+    "DEV_READY",
+    "IN_VALIDATION",
+    "PR_READY",
+    "BLOCKED_ESCALATION"
+  ],
+  "taskTemplate": {
+    "id": "TASK-XX",
+    "title": "",
+    "column": "backlog",
+    "state": "TODO",
+    "owner": "author",
+    "branch": "squad/TASK-XX",
+    "worktree": ".worktrees/TASK-XX",
+    "commit_sha": "",
+    "qa_status": "pending",
+    "qa_sha": "",
+    "review_status": "pending",
+    "review_sha": "",
+    "retry_count": 0,
+    "qaStatus": "pending",
+    "qaEvidence": "",
+    "updatedAt": ""
+  },
   "tasks": []
 }

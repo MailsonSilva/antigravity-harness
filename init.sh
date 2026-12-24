@@ -4,9 +4,9 @@
 # Configura ou atualiza o ambiente Antigravity (v5 Modular) no projeto-alvo.
 # Uso:
 #   ./init.sh                              # modo interativo: pergunta qual stack usar
-#   ./init.sh flutter      [caminho_destino] [--with-optional-mcps] [--init-app] [--app-dir apps/mobile]
-#   ./init.sh react-native [caminho_destino] [--with-optional-mcps]
-#   ./init.sh web          [caminho_destino] [--repo owner/repo] [--branch main]
+#   ./init.sh flutter      [caminho_destino] [--entry-file AGENTS.md] [--with-optional-mcps] [--init-app] [--app-dir apps/mobile]
+#   ./init.sh react-native [caminho_destino] [--entry-file AGENTS.md] [--with-optional-mcps]
+#   ./init.sh web          [caminho_destino] [--entry-file AGENTS.md] [--repo owner/repo] [--branch main]
 # ==============================================================================
 
 set -euo pipefail
@@ -19,6 +19,7 @@ BRANCH="main"
 APP_DIR=""
 ORG="com.example"
 PROJECT_NAME=""
+ENTRY_FILE="AGENTS.md"
 INIT_APP="false"
 WITH_OPTIONAL_MCPS="false"
 
@@ -52,8 +53,12 @@ while [ $# -gt 0 ]; do
             APP_DIR="${2:-}"
             shift 2
             ;;
+        --entry-file)
+            ENTRY_FILE="${2:-AGENTS.md}"
+            shift 2
+            ;;
         -h|--help)
-            echo "Uso: ./init.sh <perfil> [caminho_destino] [--with-optional-mcps] [--init-app] [--org com.example] [--project-name app] [--app-dir dir] [--repo owner/repo] [--branch main]"
+            echo "Uso: ./init.sh <perfil> [caminho_destino] [--entry-file AGENTS.md] [--with-optional-mcps] [--init-app] [--org com.example] [--project-name app] [--app-dir dir] [--repo owner/repo] [--branch main]"
             exit 0
             ;;
         *)
@@ -152,13 +157,14 @@ SELECTED_YAML=""
 for yaml_file in "$PROFILES_ROOT"/*/profile.yaml; do
     [ -f "$yaml_file" ] || continue
     p_name="$(awk -F': *' '/^name:/{gsub(/["'\'' ]/, "", $2); print $2; exit}' "$yaml_file")"
-    p_gemini="$(awk -F': *' '/^gemini_file:/{gsub(/["'\'' ]/, "", $2); print $2; exit}' "$yaml_file")"
+    p_rules="$(awk -F': *' '/^rules_file:/{gsub(/["'\'' ]/, "", $2); print $2; exit}' "$yaml_file")"
+    [ -z "$p_rules" ] && p_rules="$(awk -F': *' '/^gemini_file:/{gsub(/["'\'' ]/, "", $2); print $2; exit}' "$yaml_file")"
     p_aliases="$(awk '/^aliases:/{flag=1; next} /^[a-zA-Z0-9_]+:/{flag=0} flag && /^ *- /{gsub(/^ *- *|["'\'' ]/, ""); print}' "$yaml_file")"
 
     if [ "$p_name" = "$PROFILE" ] || echo "$p_aliases" | grep -qx "$PROFILE"; then
         SELECTED_PROFILE_DIR="$(dirname "$yaml_file")"
         PROFILE_NAME="$p_name"
-        PROFILE_MD="$p_gemini"
+        PROFILE_MD="$p_rules"
         SELECTED_YAML="$yaml_file"
         break
     fi
@@ -191,10 +197,18 @@ if [ -f "$MANIFEST_PATH" ]; then
 fi
 
 # Backup de arquivos gerenciados existentes
-if [ -f "$TARGET_DIR/GEMINI.md" ] || [ -d "$WORKFLOWS_DIR" ] || [ -d "$AGENTS_DIR/sub_agents" ] || [ -f "$AGENTS_DIR/mcp.json" ] || [ -f "$AGENTS_DIR/mcp_config.json" ] || [ -f "$AGENTS_DIR/harness.yaml" ] || [ -d "$AGENTS_DIR/rules" ]; then
+[ -z "$ENTRY_FILE" ] && ENTRY_FILE="AGENTS.md"
+TARGET_ENTRY_FILE="$TARGET_DIR/$ENTRY_FILE"
+if [ -f "$TARGET_ENTRY_FILE" ] || [ -f "$TARGET_DIR/GEMINI.md" ] || [ -d "$WORKFLOWS_DIR" ] || [ -d "$AGENTS_DIR/sub_agents" ] || [ -f "$AGENTS_DIR/mcp.json" ] || [ -f "$AGENTS_DIR/mcp_config.json" ] || [ -f "$AGENTS_DIR/harness.yaml" ] || [ -d "$AGENTS_DIR/rules" ]; then
     BACKUP_DIR="/tmp/harness-backup-$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$BACKUP_DIR/.agents"
-    [ -f "$TARGET_DIR/GEMINI.md" ] && cp "$TARGET_DIR/GEMINI.md" "$BACKUP_DIR/GEMINI.md"
+    if [ -f "$TARGET_ENTRY_FILE" ]; then
+        mkdir -p "$(dirname "$BACKUP_DIR/$ENTRY_FILE")"
+        cp "$TARGET_ENTRY_FILE" "$BACKUP_DIR/$ENTRY_FILE"
+    fi
+    if [ "$ENTRY_FILE" != "GEMINI.md" ] && [ -f "$TARGET_DIR/GEMINI.md" ]; then
+        cp "$TARGET_DIR/GEMINI.md" "$BACKUP_DIR/GEMINI.md"
+    fi
     [ -d "$WORKFLOWS_DIR" ] && cp -R "$WORKFLOWS_DIR" "$BACKUP_DIR/.agents/workflows"
     [ -d "$AGENTS_DIR/sub_agents" ] && cp -R "$AGENTS_DIR/sub_agents" "$BACKUP_DIR/.agents/sub_agents"
     [ -f "$AGENTS_DIR/mcp.json" ] && cp "$AGENTS_DIR/mcp.json" "$BACKUP_DIR/.agents/mcp.json"
@@ -267,10 +281,11 @@ if [ -n "$PREV_SKILLS" ]; then
     done
 fi
 
-echo "📝 Gerando GEMINI.md na raiz do projeto..."
-cat "$CORE_DIR/GEMINI.base.md" > "$TARGET_DIR/GEMINI.md"
-printf "\n---\n\n" >> "$TARGET_DIR/GEMINI.md"
-cat "$SELECTED_PROFILE_DIR/$PROFILE_MD" >> "$TARGET_DIR/GEMINI.md"
+echo "📝 Gerando $ENTRY_FILE na raiz do projeto..."
+mkdir -p "$(dirname "$TARGET_ENTRY_FILE")"
+cat "$CORE_DIR/AGENTS.base.md" > "$TARGET_ENTRY_FILE"
+printf "\n---\n\n" >> "$TARGET_ENTRY_FILE"
+cat "$SELECTED_PROFILE_DIR/$PROFILE_MD" >> "$TARGET_ENTRY_FILE"
 
 RESOLVED_APP_DIR="."
 if [ "$PROFILE_NAME" = "flutter" ]; then
@@ -282,7 +297,10 @@ if [ "$PROFILE_NAME" = "flutter" ]; then
             RESOLVED_APP_DIR="."
         fi
     fi
-    printf "\n---\n\n## Workspace Flutter Detectado\n- Diretório do pacote Dart/Flutter: \`%s\` (execute \`flutter test\` e \`dart analyze\` a partir deste caminho).\n" "$RESOLVED_APP_DIR" >> "$TARGET_DIR/GEMINI.md"
+    printf "\n---\n\n## Workspace Flutter Detectado\n- Diretório do pacote Dart/Flutter: \`%s\` (execute \`flutter test\` e \`dart analyze\` a partir deste caminho).\n" "$RESOLVED_APP_DIR" >> "$TARGET_ENTRY_FILE"
+fi
+if [ "$ENTRY_FILE" != "GEMINI.md" ] && [ -f "$TARGET_DIR/GEMINI.md" ]; then
+    echo "⚠️ Detectado 'GEMINI.md' legado na raiz (preservado). As diretrizes v5 foram geradas em '$ENTRY_FILE'; revise ou remova o arquivo antigo se não for mais usado."
 fi
 
 # Copiar harness-studio.html, COMANDOS.md e inicializar templates se ausentes
@@ -292,11 +310,11 @@ fi
 if [ -f "$HARNESS_ROOT/COMANDOS.md" ]; then
     cp "$HARNESS_ROOT/COMANDOS.md" "$AGENTS_DIR/COMANDOS.md"
 fi
-if [ -d "$HARNESS_ROOT/.agents/scripts" ]; then
+if [ -d "$CORE_DIR/scripts" ]; then
     mkdir -p "$AGENTS_DIR/scripts"
     for script_name in verify.ps1 verify.sh worktree.ps1 worktree.sh; do
-        if [ -f "$HARNESS_ROOT/.agents/scripts/$script_name" ]; then
-            cp "$HARNESS_ROOT/.agents/scripts/$script_name" "$AGENTS_DIR/scripts/$script_name"
+        if [ -f "$CORE_DIR/scripts/$script_name" ]; then
+            cp "$CORE_DIR/scripts/$script_name" "$AGENTS_DIR/scripts/$script_name"
         fi
     done
     [ -f "$AGENTS_DIR/scripts/verify.sh" ] && chmod +x "$AGENTS_DIR/scripts/verify.sh"
@@ -575,6 +593,7 @@ cat > "$MANIFEST_PATH" <<EOF
   "schemaVersion": 1,
   "harnessVersion": "$HARNESS_VERSION",
   "profile": "$PROFILE_NAME",
+  "entryFile": "$ENTRY_FILE",
   "source": {
     "type": "$SOURCE_TYPE",
     "repo": "$REPO",
@@ -590,6 +609,6 @@ EOF
 
 echo "✅ Antigravity Harness v5 configurado com sucesso!"
 echo "   - Perfil ativo: $PROFILE_NAME"
-echo "   - Diretrizes:   $TARGET_DIR/GEMINI.md"
+echo "   - Diretrizes:   $TARGET_ENTRY_FILE"
 echo "   - Manifesto:    $MANIFEST_PATH"
 echo "   - MCPs opt-in:  $WITH_OPTIONAL_MCPS"

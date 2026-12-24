@@ -1,6 +1,6 @@
 # Workflow: Orquestração AI Squad (`orchestrator` / `worker` / `qa-independent` / `reviewer`)
 
-**Política de Modelo**: `inherit` (todos os papéis herdam o modelo escolhido na IDE Antigravity; configurável em `.agents/runtime.json`).
+**Política de Modelo**: `inherit` (todos os papéis herdam o modelo escolhido na IDE/CLI em uso; configurável em `.agents/runtime.json`).
 **Coordenador**: `orchestrator` (fila, WIP, ondas TDD, worktrees e máquina de estados).
 **Workers**: `worker` (execução atômica, isolada em Git Worktree).
 **Verificadores**: `qa-independent` e `reviewer` (agentes independentes, somente verificação; `worker != qa-independent != reviewer`).
@@ -32,7 +32,7 @@ Assim que o plano for aprovado e **antes** da 1ª edição de código:
 1. Criar worktree exclusiva antes de despachar o `worker` (`1 card = 1 branch = 1 worktree`):
    - Windows: `.\.agents\scripts\worktree.ps1 create <card-id>`
    - Linux/macOS: `./.agents/scripts/worktree.sh create <card-id>`
-2. Invoque um subagente via `invoke_subagent` com `TypeName: "self"` (ou `"research"` para exploração), `Model: "inherit"`, respeitando `wip_limits.worker`:
+2. Delegue para um subagente isolado (recurso nativo da sua IDE/CLI, perfil `execução` ou `pesquisa`, herdando o modelo ativo), respeitando `wip_limits.worker`:
    ```markdown
    Você é um worker executor para a tarefa: [TASK-ID: Nome].
    Worktree isolada: .worktrees/<card-id> (branch squad/<card-id>)
@@ -45,7 +45,7 @@ Assim que o plano for aprovado e **antes** da 1ª edição de código:
    Instruções:
    - Leia `.agents/skills/<skill>/SKILL.md` antes de executar (máx. 2 skills).
    - Implemente estritamente dentro da worktree e dos arquivos alvo.
-   - Siga as regras em GEMINI.md e execute o teste local antes de commitar.
+   - Siga as regras do arquivo de diretrizes na raiz (`AGENTS.md` ou valor configurado em `-EntryFile`/`--entry-file`) e execute o teste local antes de commitar.
    - Retorne arquivos alterados, resultado do teste e o novo `commit_sha`.
    ```
 3. Ao receber o novo `commit_sha`, atualizar o card para `DEV_READY` e **invalidar** `qa_status`/`review_status` (`"pending"`) se `commit_sha != qa_sha` ou `commit_sha != review_sha`.
@@ -57,7 +57,7 @@ Assim que o plano for aprovado e **antes** da 1ª edição de código:
 Separação obrigatória: **`worker != qa-independent != reviewer`**. Quando o card entrar em `IN_VALIDATION` (`column: "review"`), despache dois agentes limpos (podem rodar em paralelo respeitando `wip_limits`):
 
 ### 3.1. Subagente `qa-independent`
-- `TypeName`: `"self"`, `Role`: `"QA Independente"`, `Workspace`: `"inherit"` (lê a worktree `.worktrees/<card-id>` no SO real).
+- Perfil: `execução` (somente verificação), `Role`: `QA Independente`, modo compartilhado (lê a worktree `.worktrees/<card-id>` no SO real).
 ```markdown
 Você é o agente QA Independente (somente verificação).
 Você está PROIBIDO de editar arquivos de produção em `lib/` ou mascarar testes para fazê-los passar.
@@ -93,7 +93,7 @@ Instruções obrigatórias:
 ```
 
 ### 3.2. Subagente `reviewer`
-- `TypeName`: `"self"`, `Role`: `"Code Reviewer"`, `Workspace`: `"inherit"` (lê a worktree `.worktrees/<card-id>`, seguindo `core/sub_agents/reviewer/AGENT.md`).
+- Perfil: `execução` (somente verificação), `Role`: `Code Reviewer`, modo compartilhado (lê a worktree `.worktrees/<card-id>`, seguindo `core/sub_agents/reviewer/AGENT.md`).
 - Revisa escopo, segurança, regressão e caça-testes falsos positivos no `commit_sha` alvo.
 - Emite `REVIEW_APPROVED` ou `REVIEW_REJECTED` atrelado ao `commit_sha` (`review_status` e `review_sha`).
 

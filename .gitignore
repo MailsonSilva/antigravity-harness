@@ -16,12 +16,5 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Runtime Python / Harness²
-__pycache__/
-*.pyc
-.venv/
-runs/
-.harness2-export/
-
 # Esteira AI Squad (Git Worktrees)
 .worktrees/

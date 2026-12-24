@@ -67,7 +67,7 @@ Todo ecrã ou componente que consome dados assíncronos deve tratar explicitamen
 ---
 
 ## 6. Loop Obrigatório de Verificação (Flutter Gate + QA Independente)
-Antes de finalizar qualquer tarefa (`done`), execute o gate unificado (Design System Gate em `design_system_dirs`, `dart format --output=none --set-exit-if-changed .`, `dart analyze` e `flutter test -j 1`) e valide o resultado via subagente `QA Independente` (`Workspace: "inherit"`, proibido de editar `lib/`):
+Antes de finalizar qualquer tarefa (`done`), execute o gate unificado (Design System Gate em `design_system_dirs`, `dart format --output=none --set-exit-if-changed .`, `dart analyze` e `flutter test -j 1`) e valide o resultado via subagente **`QA Independente`** (modo somente-verificação, proibido de editar `lib/`):
 ```powershell
 # Windows (PowerShell) — use -SkipFormat apenas se autorizado no escopo legado
 .\.agents\scripts\verify.ps1

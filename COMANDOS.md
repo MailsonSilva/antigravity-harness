@@ -1,8 +1,8 @@
 # 📘 Guia Operacional — Antigravity Harness v5
 
-Referência rápida para uso no dia a dia: Esteira AI Squad (`executive`, `architect`, `orchestrator`, `frontend`, `backend`, `worker`, `qa-independent`, `reviewer`, `security`, `memory`), biblioteca de skills sob demanda (`.agents/skills_library/`), workflows repetitivos (`auth-login`, `project-setup`, `ci-cd-pipeline`), gatilhos de auto-evolução (`post_prd` / `post_pr_ready`), Kanban Studio e Harness².
+Referência rápida para uso no dia a dia: Esteira AI Squad (`executive`, `architect`, `orchestrator`, `frontend`, `backend`, `worker`, `qa-independent`, `reviewer`, `security`, `memory`), biblioteca de skills sob demanda (`.agents/skills_library/`), workflows repetitivos (`auth-login`, `project-setup`, `ci-cd-pipeline`), gatilhos de auto-evolução (`post_prd` / `post_pr_ready`) e Kanban Studio — **100% agnóstico de modelo e de IDE/CLI**.
 
-> **Novidade v4.1:** **Stop Gate, Micro-Plano, criação de Tasks (`TASK-XX` em `<specs_dir>/board.json` + checklist vivo) e QA Independente no SO real já são automáticos** — você não precisa mais colar prompts longos só para acioná-los.
+> **Padrão v5:** **Stop Gate, Micro-Plano, criação de Tasks (`TASK-XX` em `<specs_dir>/board.json` + checklist vivo) e QA Independente no SO real já são automáticos**.
 > - **Bypass explícito:** para ajustes mecânicos/triviais (typo, formatação, rename isolado), diga explicitamente no prompt *"pode fazer direto"* para pular o Stop Gate.
 > - **Configuração em `.agents/harness.yaml` (`workflow:`):** `stop_gate` (`always` | `medium_and_large` | `off`), `require_plan`, `require_tasks`, `independent_qa`, `qa_device_check` (`auto` | `always` | `never`) e `specs_dir` (`_specs` ou `docs/specs`).
 
@@ -11,7 +11,7 @@ Referência rápida para uso no dia a dia: Esteira AI Squad (`executive`, `archi
 ## 1. Comandos de Terminal (Setup, Novo App & Atualização)
 
 ### Criar um app Flutter novo do zero (`-InitApp`)
-Cria o projeto via `flutter create`, gera a árvore Clean Architecture (`lib/core/*`, `lib/features/`, `test/`, `integration_test/`, `_references/`) e instala `GEMINI.md`, `.agents/`, `_specs/board.json` e `harness-studio.html`:
+Cria o projeto via `flutter create`, gera a árvore Clean Architecture (`lib/core/*`, `lib/features/`, `test/`, `integration_test/`, `_references/`) e instala `AGENTS.md` (ou o nome passado em `-EntryFile`/`--entry-file`), `.agents/`, `_specs/board.json` e `harness-studio.html`:
 
 - **Windows (PowerShell):**
   ```powershell
@@ -51,7 +51,7 @@ Todo projeto instalado recebe `.agents/scripts/verify.ps1` (Windows) e `.agents/
 ### Topologia e Isolamento Git (`.agents/harness.yaml` e `.gitignore`)
 - `.agents/harness.yaml` é gerado e sincronizado automaticamente (`version`, `profile`, `mcp_servers`, `skills`), preservando customizações em `workflow` (`stop_gate`, `require_plan`, `require_tasks`, `independent_qa`, `qa_device_check`, `specs_dir`) e `workspaces` (`design_system_dirs`, `design_system_ignore`, `specs_dir`, `state_management`).
 - Se um projeto legado ainda possuir `_specs/task-board.md`, o instalador **não** apaga o histórico, mas avisa que ele é legado em favor de `_specs/board.json` (recomenda-se arquivar o arquivo antigo).
-- Os instaladores garantem apenas `.worktrees/` no `.gitignore` (para isolar Git Worktrees da Esteira AI Squad) sem alterar demais regras; decida no projeto-alvo se `GEMINI.md` e `.agents/` serão versionados ou ignorados.
+- Os instaladores garantem apenas `.worktrees/` no `.gitignore` (para isolar Git Worktrees da Esteira AI Squad) sem alterar demais regras; decida no projeto-alvo se o arquivo de diretrizes (`AGENTS.md` ou `-EntryFile`) e `.agents/` serão versionados ou ignorados.
 
 ### Esteira AI Squad v5 (Worktrees, `runtime.json`, `skills_library` e Auto-Evolução)
 - **Skills sob demanda:** apenas as 4 skills core ficam em `.agents/skills/`; as skills de stack (`24` Flutter, `5` RN, `3` Web) ficam em `.agents/skills_library/` e são lidas sob demanda (`máx. 2`) por `frontend`, `backend` e `worker`.
@@ -161,23 +161,12 @@ Leia C:\caminho\do\meu_app\.agents\HARNESS_FEEDBACK.md, analise as entradas pend
 
 ---
 
-## 7. Atualização e Runtime do Google Research Harness² (`upstream/harness2`)
+## 7. Validação do Repositório-Fonte (Sem Python)
 
 ```powershell
-# Atualizar submodule upstream/harness2 e revalidar todos os perfis/superfícies
-.\scripts\sync-upstream.ps1
+# Windows (PowerShell 5.1+)
+Invoke-Pester .\tests\
 
-# Validar árvores c1..c8 (OpenCode 24k / Codex 8k + Jinja-safe)
-py bridge/harness2_bridge.py validate --profile all --surface both --jinja-safe
-
-# Registrar lição na Experience Library (Harnessing-Level Recursion)
-py bridge/harness2_bridge.py record-experience `
-  --library-root .agents/experience --domain flutter --task-id TASK-XX `
-  --profile flutter --surface opencode `
-  --cue "Situação observada" --lesson "Regra acionável" --evidence "Contraste comportamental"
-
-# Exercitar o loop real Propose-Probe-Compose localmente (sem credenciais)
-py bridge/harness2_bridge.py run-demo --profile flutter --output runs/h2-demo --k 1 --mode parallel
+# Linux / macOS / Git Bash
+bash ./tests/verify_gate_contract.sh
 ```
-
-No Linux/macOS, use `./scripts/sync-upstream.sh` e `python3` no lugar de `py`.

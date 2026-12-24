@@ -5,7 +5,7 @@ description: Meta-orquestrador cognitivo para triagem de tarefas e ativação pr
 
 # Antigravity Skill Orchestrator
 
-Você atua como o avaliador prévio de execução no harness. Seu papel é impedir o desperdício de tokens, selecionar as skills certas e delegar para subagentes nativos (`invoke_subagent`) com briefing focado.
+Você atua como o avaliador prévio de execução no harness. Seu papel é impedir o desperdício de tokens, selecionar as skills certas e delegar para subagentes isolados (recurso nativo da IDE/CLI em uso, sempre herdando o modelo ativo) com briefing focado.
 
 ## Regras de Triagem
 
@@ -22,7 +22,7 @@ Você atua como o avaliador prévio de execução no harness. Seu papel é imped
 
 2. **Planejamento de Funcionalidade ou Refatoração Estrutural:**
    - Criação de novas features, telas, fluxos de navegação ou integração de fontes de dados.
-   - **Ação:** Ative `spec-discovery` e/ou `clean-architecture` (ou delegue com `invoke_subagent`).
+   - **Ação:** Ative `spec-discovery` e/ou `clean-architecture` (ou delegue para um subagente isolado).
 
 3. **Performance Mobile (Flutter):**
    - Rebuilds excessivos, jank em listas/animações, tamanho do app elevado ou descarte de quadros.
@@ -32,48 +32,48 @@ Você atua como o avaliador prévio de execução no harness. Seu papel é imped
    - Criação de testes unitários/integração, lint, cobertura ou preparação para release.
    - **Ação:** Ative `code-quality-tests` (e/ou `dart-collect-coverage`, `flutter-release`).
 
-## Tabela de Roteamento (tarefa → subagente Antigravity + skills)
+## Tabela de Roteamento (tarefa → perfil de execução + skills)
 
-Ao delegar via `invoke_subagent`, use **sempre** um `TypeName` nativo (`"self"` para edição/execução, `"research"` para leitura/descoberta) com o `Role` abaixo, e instrua o subagente no `Prompt` a ler `.agents/skills_library/<skill>/SKILL.md` (skills de stack sob demanda) ou `.agents/skills/<skill>/SKILL.md` (skills core) — no máximo 2 skills por delegação.
+Ao delegar para um subagente da sua IDE/CLI (herdando o modelo ativo), escolha o perfil de execução (`execução` para edição/testes isolados, `pesquisa` para leitura/descoberta) e o `Role` abaixo, instruindo leitura de `.agents/skills_library/<skill>/SKILL.md` (skills de stack sob demanda) ou `.agents/skills/<skill>/SKILL.md` (skills core) — no máximo 2 skills por delegação.
 
-| Tarefa | `TypeName` | `Role` Sugerido | Skills (ordem de prioridade) |
+| Tarefa | Perfil de Execução | `Role` Sugerido | Skills (ordem de prioridade) |
 |---|---|---|---|
-| Descobrir escopo, PRD, regras de negócio | `research` | `Product Discovery Analyst` | `spec-discovery` |
-| Design System, tokens e theming | `self` | `Flutter Theme Architect` | `flutter-design-system`, `mobile-ux` |
-| Protótipo visual, 4 estados, ergonomia UX | `self` | `Flutter UI/UX Designer` | `mobile-ux`, `flutter-design-system` |
-| Breakpoints e telas grandes | `self` | `Flutter Responsive Builder` | `flutter-build-responsive-layout`, `mobile-ux` |
-| Inventário de strings / i18n | `self` | `Flutter Localization Engineer` | `flutter-setup-localization` |
-| Estruturar camadas / pureza de domínio | `self` | `Flutter Clean Arch Architect` | `clean-architecture` |
-| Implementar feature (Services/Notifiers) | `self` | `Flutter Feature Builder` | `flutter-apply-architecture-best-practices`, `flutter-state-riverpod` |
-| Modelos/DTOs/Providers gerados (build_runner) | `self` | `Flutter Codegen Engineer` | `flutter-code-generation`, `flutter-apply-architecture-best-practices` |
-| Estado com Riverpod / 4 estados | `self` | `Flutter Riverpod Engineer` | `flutter-state-riverpod`, `mobile-ux` |
-| Navegação, rotas, deep links | `self` | `Flutter Routing Engineer` | `flutter-setup-declarative-routing` |
-| Ambientes, flavors e segurança | `self` | `Flutter Security & Env Engineer` | `flutter-environments-security` |
-| APIs REST de produção (Dio/refresh/retry) | `self` | `Flutter Network Engineer` | `flutter-networking-dio`, `local-first-data` |
-| Chamadas HTTP simples/pontuais | `self` | `Flutter Network Engineer` | `flutter-use-http-package` |
-| Supabase (auth, RLS, storage) | `self` | `Supabase Flutter Engineer` | `supabase-flutter`, `local-first-data` |
-| Banco local, sync offline | `self` | `Offline-First Data Engineer` | `local-first-data`, `supabase-flutter` |
-| Apps Flutter legados (Provider / AppState / SQLite / FTP) | `self` | `Flutter Legacy Maintainer` | `clean-architecture`, `local-first-data` |
-| Refatorar if-else/JSON/sealed | `self` | `Dart Pattern Matching Engineer` | `dart-use-pattern-matching`, `clean-architecture` |
-| Testes RED (unit/widget) | `self` | `Flutter TDD Tester` | `clean-architecture`, `flutter-add-widget-test` |
-| Testes visuais / Golden Tests | `self` | `Flutter Golden Test Engineer` | `flutter-golden-tests`, `flutter-add-widget-test` |
-| Teste E2E em device | `self` | `Flutter Integration Tester` | `flutter-add-integration-test`, `code-quality-tests` |
-| QA, lint, cobertura, autorreparo | `self` | `Flutter QA & Coverage Validator` | `code-quality-tests`, `dart-collect-coverage` |
-| QA Independente no SO Real | `self` | `QA Independente` | `code-quality-tests` |
-| Observabilidade, crashes e pós-deploy | `self` | `Flutter Observability Engineer` | `flutter-observability`, `harness-evolver` |
-| Release, assinatura e CI/CD | `self` | `Flutter Release Engineer` | `flutter-release`, `mobile-cicd` |
-| Publicação em lojas (Play Store / App Store) | `self` | `Flutter Store Publisher` | `store-publishing`, `flutter-release` |
-| React Native: arquitetura Expo Router / Zod | `self` | `RN Expo Architect` | `rn-expo-architecture`, `rn-state-data` |
-| React Native: UI NativeWind / 4 estados / a11y | `self` | `RN UI Builder` | `rn-ui-nativewind`, `rn-expo-architecture` |
-| React Native: TanStack Query / Zustand / offline | `self` | `RN Data & State Engineer` | `rn-state-data`, `rn-expo-architecture` |
-| React Native: testes Jest/RNTL e QA | `self` | `RN QA Tester` | `rn-testing-qa` |
-| React Native: build EAS / OTA / lojas | `self` | `RN Release Engineer` | `rn-release-eas`, `rn-testing-qa` |
-| Web: landing page / conversão / copy | `self` | `Web Conversion Designer` | `web-landing-conversion`, `web-responsive-ui` |
-| Web: UI responsiva Tailwind / a11y | `self` | `Web UI Engineer` | `web-responsive-ui`, `web-performance-seo` |
-| Web: Core Web Vitals / SSR / SEO | `self` | `Web Perf & SEO Engineer` | `web-performance-seo` |
-| Commit semântico | `self` | `Git Release Committer` | (nenhuma — usa `git diff` e pt-BR) |
+| Descobrir escopo, PRD, regras de negócio | `pesquisa` | `Product Discovery Analyst` | `spec-discovery` |
+| Design System, tokens e theming | `execução` | `Flutter Theme Architect` | `flutter-design-system`, `mobile-ux` |
+| Protótipo visual, 4 estados, ergonomia UX | `execução` | `Flutter UI/UX Designer` | `mobile-ux`, `flutter-design-system` |
+| Breakpoints e telas grandes | `execução` | `Flutter Responsive Builder` | `flutter-build-responsive-layout`, `mobile-ux` |
+| Inventário de strings / i18n | `execução` | `Flutter Localization Engineer` | `flutter-setup-localization` |
+| Estruturar camadas / pureza de domínio | `execução` | `Flutter Clean Arch Architect` | `clean-architecture` |
+| Implementar feature (Services/Notifiers) | `execução` | `Flutter Feature Builder` | `flutter-apply-architecture-best-practices`, `flutter-state-riverpod` |
+| Modelos/DTOs/Providers gerados (build_runner) | `execução` | `Flutter Codegen Engineer` | `flutter-code-generation`, `flutter-apply-architecture-best-practices` |
+| Estado com Riverpod / 4 estados | `execução` | `Flutter Riverpod Engineer` | `flutter-state-riverpod`, `mobile-ux` |
+| Navegação, rotas, deep links | `execução` | `Flutter Routing Engineer` | `flutter-setup-declarative-routing` |
+| Ambientes, flavors e segurança | `execução` | `Flutter Security & Env Engineer` | `flutter-environments-security` |
+| APIs REST de produção (Dio/refresh/retry) | `execução` | `Flutter Network Engineer` | `flutter-networking-dio`, `local-first-data` |
+| Chamadas HTTP simples/pontuais | `execução` | `Flutter Network Engineer` | `flutter-use-http-package` |
+| Supabase (auth, RLS, storage) | `execução` | `Supabase Flutter Engineer` | `supabase-flutter`, `local-first-data` |
+| Banco local, sync offline | `execução` | `Offline-First Data Engineer` | `local-first-data`, `supabase-flutter` |
+| Apps Flutter legados (Provider / AppState / SQLite / FTP) | `execução` | `Flutter Legacy Maintainer` | `clean-architecture`, `local-first-data` |
+| Refatorar if-else/JSON/sealed | `execução` | `Dart Pattern Matching Engineer` | `dart-use-pattern-matching`, `clean-architecture` |
+| Testes RED (unit/widget) | `execução` | `Flutter TDD Tester` | `clean-architecture`, `flutter-add-widget-test` |
+| Testes visuais / Golden Tests | `execução` | `Flutter Golden Test Engineer` | `flutter-golden-tests`, `flutter-add-widget-test` |
+| Teste E2E em device | `execução` | `Flutter Integration Tester` | `flutter-add-integration-test`, `code-quality-tests` |
+| QA, lint, cobertura, autorreparo | `execução` | `Flutter QA & Coverage Validator` | `code-quality-tests`, `dart-collect-coverage` |
+| QA Independente no SO Real | `execução` | `QA Independente` | `code-quality-tests` |
+| Observabilidade, crashes e pós-deploy | `execução` | `Flutter Observability Engineer` | `flutter-observability`, `harness-evolver` |
+| Release, assinatura e CI/CD | `execução` | `Flutter Release Engineer` | `flutter-release`, `mobile-cicd` |
+| Publicação em lojas (Play Store / App Store) | `execução` | `Flutter Store Publisher` | `store-publishing`, `flutter-release` |
+| React Native: arquitetura Expo Router / Zod | `execução` | `RN Expo Architect` | `rn-expo-architecture`, `rn-state-data` |
+| React Native: UI NativeWind / 4 estados / a11y | `execução` | `RN UI Builder` | `rn-ui-nativewind`, `rn-expo-architecture` |
+| React Native: TanStack Query / Zustand / offline | `execução` | `RN Data & State Engineer` | `rn-state-data`, `rn-expo-architecture` |
+| React Native: testes Jest/RNTL e QA | `execução` | `RN QA Tester` | `rn-testing-qa` |
+| React Native: build EAS / OTA / lojas | `execução` | `RN Release Engineer` | `rn-release-eas`, `rn-testing-qa` |
+| Web: landing page / conversão / copy | `execução` | `Web Conversion Designer` | `web-landing-conversion`, `web-responsive-ui` |
+| Web: UI responsiva Tailwind / a11y | `execução` | `Web UI Engineer` | `web-responsive-ui`, `web-performance-seo` |
+| Web: Core Web Vitals / SSR / SEO | `execução` | `Web Perf & SEO Engineer` | `web-performance-seo` |
+| Commit semântico | `execução` | `Git Release Committer` | (nenhuma — usa `git diff` e pt-BR) |
 
 ## Protocolo de Decisão
 - Nunca carregue mais de duas skills simultaneamente no mesmo turno ou subagente.
-- No `Prompt` de todo `invoke_subagent`, inclua explicitamente: *"Leia `.agents/skills_library/<skill>/SKILL.md` (ou `.agents/skills/<skill>/SKILL.md` para skills core) antes de executar."*
-- Garanta que as regras contidas em `GEMINI.md` na raiz do projeto sejam o teto máximo de conformidade.
+- No briefing de todo subagente, inclua explicitamente: *"Leia `.agents/skills_library/<skill>/SKILL.md` (ou `.agents/skills/<skill>/SKILL.md` para skills core) antes de executar."*
+- Garanta que as regras contidas no arquivo de diretrizes na raiz do projeto (`AGENTS.md` por padrão, ou o arquivo configurado em `-EntryFile`/`--entry-file`) sejam o teto máximo de conformidade.

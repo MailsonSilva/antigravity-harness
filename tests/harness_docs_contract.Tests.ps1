@@ -4,9 +4,10 @@ $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Describe "Test-SingleV4GovernanceAndMaxTwoSkills" {
     It "nao possui referencias legadas a _specs/task-board.md, _specs/tasks/ ou dev-cycle.yaml nos workflows e GEMINI" {
         $docFiles = @(
-            (Join-Path $RepoRoot "core\GEMINI.base.md"),
-            (Join-Path $RepoRoot "profiles\flutter\GEMINI.flutter.md"),
-            (Join-Path $RepoRoot "profiles\web-sites\GEMINI.web.md")
+            (Join-Path $RepoRoot "core\AGENTS.base.md"),
+            (Join-Path $RepoRoot "profiles\flutter\PROFILE.md"),
+            (Join-Path $RepoRoot "profiles\react-native\PROFILE.md"),
+            (Join-Path $RepoRoot "profiles\web-sites\PROFILE.md")
         )
         $workflowFiles = Get-ChildItem -Path (Join-Path $RepoRoot "core\workflows") -File | Select-Object -ExpandProperty FullName
         $allTargets = $docFiles + $workflowFiles

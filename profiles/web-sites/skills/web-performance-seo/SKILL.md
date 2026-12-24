@@ -5,7 +5,7 @@ description: Otimização de Core Web Vitals, renderização no servidor e SEO t
 
 # Skill: Performance Web e SEO Técnico
 
-Esta skill orienta a construção e a revisão de aplicações web em `apps/web/` e `apps/landing/`, sempre subordinada às regras de `GEMINI.md`.
+Esta skill orienta a construção e a revisão de aplicações web em `apps/web/` e `apps/landing/`, sempre subordinada ao arquivo de diretrizes na raiz do projeto (`AGENTS.md` ou `-EntryFile` configurado).
 
 ## 1. Gatilho de Ativação
 Acione quando:

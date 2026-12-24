@@ -2,7 +2,7 @@ name: flutter
 aliases:
   - mobile
 display_name: "Flutter (Mobile & Offline-First)"
-gemini_file: GEMINI.flutter.md
+rules_file: PROFILE.md
 mcps:
   default:
     - dart_mcp

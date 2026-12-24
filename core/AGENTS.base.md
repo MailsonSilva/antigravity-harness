@@ -1,6 +1,6 @@
-# Diretrizes Base do Antigravity (Core Protocol v5)
+# Diretrizes Base do Harness (Core Protocol v5)
 
-Protocolo universal obrigatório para o modelo coordenador e todos os subagentes neste workspace.
+Protocolo universal, agnóstico de modelo e de IDE/CLI, obrigatório para o agente coordenador e todos os subagentes neste workspace.
 
 ---
 
@@ -52,21 +52,21 @@ Assim que o usuário aprovar o plano (e **antes** da 1ª edição de código):
 ---
 
 ## 5. Papéis Agnósticos de Modelo (`inherit`) & Delegação Paralela
-O harness **não força nem troca modelos**: todos os papéis e subagentes herdam o modelo escolhido por você na IDE (`Model: "inherit"`):
+O harness **não força nem troca modelos nem depende de uma LLM/CLI específica**: todos os papéis e subagentes herdam o modelo escolhido por você na sua ferramenta (`inherit`):
 - **Diretor Geral (`executive`)**: CEO/CTO Virtual — PRD, metas, governança de memória, delegação ao squad e gatilhos de auto-revisão.
 - **Arquiteto (`architect`)**: requisitos, modelagem de dados e `<specs_dir>/SPEC.md` fechada.
 - **Orquestrador (`orchestrator`)**: coordenação operacional, WIP, ondas TDD, despacho e revisão de diffs.
 - **Especialistas (`frontend`, `backend`, `worker`)**: execução atômica e isolada em Git Worktree (`1 card = 1 branch = 1 worktree` em `.worktrees/<card-id>`), lendo no máximo 2 skills **sob demanda** de `.agents/skills_library/`.
 - **Verificadores e Módulos Contínuos (`qa-independent`, `reviewer`, `security`, `memory`)**: somente verificação (`worker != qa-independent != reviewer`), segurança contínua e controle de memória anti-alucinação inter-ambientes.
-1. **Triagem Cognitiva (`antigravity-skill-orchestrator`)**: consulte `.agents/skills/antigravity-skill-orchestrator/SKILL.md` para selecionar `TypeName` (`self` ou `research`), `Role` e até 2 skills aplicáveis (em `.agents/skills/` ou `.agents/skills_library/`).
+1. **Triagem Cognitiva (`antigravity-skill-orchestrator`)**: consulte `.agents/skills/antigravity-skill-orchestrator/SKILL.md` para selecionar o perfil de execução (`execução isolada` ou `leitura/pesquisa`), o papel (`Role`) e até 2 skills aplicáveis (em `.agents/skills/` ou `.agents/skills_library/`).
 2. **Briefing Completo**: instrua leitura de `.agents/skills_library/<skill>/SKILL.md` (ou `.agents/skills/<skill>/SKILL.md` para core), arquivos alvo, Guardrails Negativos, contrato esperado e validação local.
-3. **Isolamento**: use `worktree.ps1`/`.sh` (`branch`/`share`) para workers paralelos de edição e `inherit` para leitura/QA/Review/Security/Memory.
+3. **Isolamento**: use `worktree.ps1`/`.sh` (`branch`/`share`) para workers paralelos de edição e acesso compartilhado/somente-leitura para leitura, QA, Review, Security e Memory.
 
 ---
 
 ## 6. Agente Independente de QA & Loop de Verificação no SO Real
 Separação obrigatória **Autor × Verificador** antes de qualquer `done` (quando `workflow.independent_qa: true`):
-1. **Despacho Obrigatório:** invoque um 2º agente limpo via `invoke_subagent` com `TypeName: "self"`, `Role: "QA Independente"` e `Workspace: "inherit"`.
+1. **Despacho Obrigatório:** delegue para um 2º agente limpo e independente (subagente nativo da sua IDE/CLI herdando o modelo ativo), com papel `QA Independente`, em modo compartilhado/somente-leitura.
 2. **Regra de Ouro (Somente Verificação):** o agente QA é **proibido** de editar código de produção em `lib/` ou mascarar testes; apenas executa verificações e reporta evidências.
 3. **Execução Real no SO:**
    - **Nível 1 — Obrigatório (Host OS):** `.\.agents\scripts\verify.ps1` (Windows) ou `./.agents/scripts/verify.sh` (Linux/macOS) + `git diff --stat` contra Guardrails Negativos.
@@ -81,4 +81,4 @@ Separação obrigatória **Autor × Verificador** antes de qualquer `done` (quan
 - **Auto-Revisão Contínua (`harness-evolver`):** acione obrigatoriamente revisão de lições aprendidas **pós-PRD** e **pós-`PR_READY`** (atualizando `.agents/PROJECT_BRAIN.md`, `.agents/experience/`, `.agents/HARNESS_FEEDBACK.md` ou skills com evidências reais).
 - **Workflows de Alta Repetição:** use `.agents/workflows/auth-login.md`, `project-setup.md` e `ci-cd-pipeline.md` para demandas recorrentes.
 - **Specs & Board**: a governança única v5 usa `<specs_dir>/SPEC.md` + `<specs_dir>/board.json` (configurável em `.agents/harness.yaml`, padrão `_specs`). Arquivos legados de quadro em Markdown não devem receber novas tarefas.
-- **Política de `.gitignore`**: `setup.ps1` e `init.sh` garantem apenas a entrada `.worktrees/` no `.gitignore` (para isolar Git Worktrees da Esteira AI Squad), sem alterar demais regras existentes. Versionar `GEMINI.md` e `.agents/` ou ignorá-los localmente via `.gitignore` é decisão explícita do projeto consumidor.
+- **Política de `.gitignore`**: `setup.ps1` e `init.sh` garantem apenas a entrada `.worktrees/` no `.gitignore` (para isolar Git Worktrees da Esteira AI Squad), sem alterar demais regras existentes. Versionar o arquivo de diretrizes (padrão `AGENTS.md` ou valor de `-EntryFile`/`--entry-file`) e `.agents/` ou ignorá-los localmente via `.gitignore` é decisão explícita do projeto consumidor.
