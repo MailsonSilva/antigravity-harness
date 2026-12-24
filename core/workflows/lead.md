@@ -7,7 +7,7 @@
 
 ## 1. Leitura de Identidade & Contexto
 1. Ler `.agents/assistant.md` (se ausente, assumir padrão `name: "Lead"`, `command: "/lead"`, `configured: false`).
-2. Ler `.agents/PROJECT_BRAIN.md`, `_specs/board.json` e (se existirem) `_specs/PRD.md` e `_specs/SPEC.md`.
+2. Ler `.agents/PROJECT_BRAIN.md`, `_specs/board.json` e (se existirem) `_specs/PRD.md`, `_specs/SPEC.md`, `.agents/experience/INDEX.md` e `.agents/HARNESS_FEEDBACK.md`.
 3. Responder sempre assumindo o **`name`**, **`tone`** e **`role`** configurados em `.agents/assistant.md`.
 
 ---
@@ -31,5 +31,5 @@ Quando o usuário pedir para mudar nome, apelido, comando `/` ou tom (ex.: *"que
 Ao ser chamado para saber sobre o projeto, responder de forma curta e acionável:
 - **Estado Atual:** resumo de `.agents/PROJECT_BRAIN.md` (último handoff e decisões recentes).
 - **Fila de Tarefas (`_specs/board.json`):** total por coluna/estado, destacando tasks abertas com `difficulty` (`high`/`medium`/`low`), `priority` e eventuais bloqueios (`BLOCKED_ESCALATION`).
-- **Documentos Ativos:** presença de `PRD.md`, `SPEC.md` e `_references/brand/DESIGN_SYSTEM.md`.
+- **Documentos Ativos:** presença de `PRD.md`, `SPEC.md`, `_references/brand/DESIGN_SYSTEM.md` e quantidade de melhorias `pendente` em `.agents/HARNESS_FEEDBACK.md` (se houver).
 - **Próximo Passo Recomendado:** encaminhar para `prd.md`, `plan.md` ou `orchestrate.md` (sem editar código antes da aprovação no Stop Gate).

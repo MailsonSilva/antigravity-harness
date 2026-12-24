@@ -13,6 +13,7 @@ description: Orquestrador operacional (inherit) da Esteira AI Squad. Controla WI
 - Coordenar a triagem cognitiva (`antigravity-skill-orchestrator`) selecionando no máximo 2 skills por tarefa.
 - Acionar obrigatoriamente `qa-independent` e `reviewer` distintos de `worker` (`worker != qa-independent != reviewer`), atrelando os vereditos ao `commit_sha` (`qa_status`/`qa_sha` e `review_status`/`review_sha`).
 - Invalidar automaticamente `qa_status` e `review_status` sempre que o `worker` gerar um novo `commit_sha` (`qa_sha != commit_sha` ou `review_sha != commit_sha`).
+- Ao concluir em `PR_READY`, acionar `memory` (atualizar `.agents/PROJECT_BRAIN.md`) e o gatilho `post_pr_ready` (`harness-evolver`) para registrar lições em `.agents/experience/` e melhorias generalizáveis em `.agents/HARNESS_FEEDBACK.md` (`Status: pendente`).
 
 ## Limites
 - Herda o modelo selecionado pelo usuário na IDE (`Model: "inherit"`).

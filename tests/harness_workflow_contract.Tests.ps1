@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $GeminiBasePath = Join-Path $RepoRoot "core\AGENTS.base.md"
 $GeminiFlutterPath = Join-Path $RepoRoot "profiles\flutter\PROFILE.md"
