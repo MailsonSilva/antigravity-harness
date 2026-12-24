@@ -8,11 +8,12 @@ function Parse-HarnessYamlContract {
     $result = @{
         version     = ""
         profile     = ""
-        mcp_servers = @()
-        skills      = @()
-        workspaces  = @{}
-        workflow    = @{}
-        raw         = (Get-Content -Path $Path -Raw -Encoding UTF8)
+        mcp_servers    = @()
+        skills         = @()
+        skills_library = @()
+        workspaces     = @{}
+        workflow       = @{}
+        raw            = (Get-Content -Path $Path -Raw -Encoding UTF8)
     }
 
     $section = ""
@@ -53,6 +54,9 @@ function Parse-HarnessYamlContract {
             elseif ($section -eq "skills") {
                 $result.skills += $item
             }
+            elseif ($section -eq "skills_library") {
+                $result.skills_library += $item
+            }
         }
     }
 
@@ -89,8 +93,8 @@ Describe "Test-FlutterProfileParity" {
             $manifest = Get-Content -Path $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
             $yaml = Parse-HarnessYamlContract -Path $harnessYamlPath
 
-            $yaml.version | Should Be "4.1.0"
-            $manifest.harnessVersion | Should Be "4.1.0"
+            $yaml.version | Should Be "5.0.0"
+            $manifest.harnessVersion | Should Be "5.0.0"
             $yaml.profile | Should Be "flutter"
             $manifest.profile | Should Be "flutter"
 
@@ -98,8 +102,19 @@ Describe "Test-FlutterProfileParity" {
             $manifestSkills = @($manifest.managedSkills | Sort-Object)
             $yamlSkills = @($yaml.skills | Sort-Object)
 
+            $diskSkills.Count | Should Be 4
             ($yamlSkills -join ",") | Should Be ($manifestSkills -join ",")
             ($diskSkills -join ",") | Should Be ($manifestSkills -join ",")
+
+            $skillsLibDir = Join-Path $tmpDir ".agents\skills_library"
+            $skillsLibDir | Should Exist
+            $diskLibSkills = @(Get-ChildItem -Path $skillsLibDir -Directory | Select-Object -ExpandProperty Name | Sort-Object)
+            $manifestLibSkills = @($manifest.skillsLibrary | Sort-Object)
+            $yamlLibSkills = @($yaml.skills_library | Sort-Object)
+
+            $diskLibSkills.Count | Should Be 24
+            ($yamlLibSkills -join ",") | Should Be ($manifestLibSkills -join ",")
+            ($diskLibSkills -join ",") | Should Be ($manifestLibSkills -join ",")
 
             $mcpJson = Get-Content -Path $mcpJsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
             $mcpKeys = @($mcpJson.mcpServers.PSObject.Properties.Name | Sort-Object)
@@ -118,6 +133,18 @@ Describe "Test-FlutterProfileParity" {
             $yaml.workflow["independent_qa"] | Should Be "true"
             $yaml.workflow["qa_device_check"] | Should Be '"auto"'
             $yaml.workflow["specs_dir"] | Should Be '"_specs"'
+
+            (Join-Path $tmpDir ".agents\runtime.json") | Should Exist
+            (Join-Path $tmpDir ".agents\scripts\worktree.ps1") | Should Exist
+            (Join-Path $tmpDir ".agents\scripts\worktree.sh") | Should Exist
+            foreach ($agent in @("executive", "architect", "orchestrator", "frontend", "backend", "worker", "qa-independent", "reviewer", "security", "memory")) {
+                (Join-Path $tmpDir ".agents\sub_agents\$agent\AGENT.md") | Should Exist
+            }
+            foreach ($wf in @("plan.md", "orchestrate.md", "auth-login.md", "project-setup.md", "ci-cd-pipeline.md")) {
+                (Join-Path $tmpDir ".agents\workflows\$wf") | Should Exist
+            }
+            (Join-Path $tmpDir ".gitignore") | Should Exist
+            (Get-Content -Path (Join-Path $tmpDir ".gitignore") -Raw -Encoding UTF8) | Should Match '(?m)^\.worktrees/?$'
         }
         finally {
             if (Test-Path $tmpDir) { Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue }
@@ -212,7 +239,7 @@ skills:
             }
 
             $updatedYaml = Get-Content -Path (Join-Path $tmpDir ".agents\harness.yaml") -Raw -Encoding UTF8
-            $updatedYaml | Should Match 'version:\s*"4\.1\.0"'
+            $updatedYaml | Should Match 'version:\s*"5\.0\.0"'
             $updatedYaml | Should Match 'design_system_dirs:\s*\["lib/pages"\]'
             $updatedYaml | Should Match 'specs_dir:\s*"docs/specs"'
             $updatedYaml | Should Match 'state_management:\s*"provider"'
@@ -234,8 +261,12 @@ Describe "Test-UpgradePreservesWorkflowConfig" {
 
             $boardContent = '{"schemaVersion":1,"lastModified":"2026-12-10T00:00:00Z","tasks":[{"id":"TASK-01","title":"Existente","column":"review"}]}'
             $legacyBoardMd = "# Task Board Legado`nHistorico preservado."
+            $customRuntime = '{"max_concurrent_agents":4,"max_consecutive_rejections":3}'
+            $customGitignore = "node_modules/`n.env`n"
             [System.IO.File]::WriteAllText((Join-Path $tmpDir "_specs\board.json"), $boardContent, $utf8NoBom)
             [System.IO.File]::WriteAllText((Join-Path $tmpDir "_specs\task-board.md"), $legacyBoardMd, $utf8NoBom)
+            [System.IO.File]::WriteAllText((Join-Path $tmpDir ".agents\runtime.json"), $customRuntime, $utf8NoBom)
+            [System.IO.File]::WriteAllText((Join-Path $tmpDir ".gitignore"), $customGitignore, $utf8NoBom)
 
             $customYaml = @"
 version: "4.0.0"
@@ -263,7 +294,7 @@ skills: []
             & $SetupScript -Profile flutter -TargetDir $tmpDir | Out-Null
 
             $updatedYaml = Get-Content -Path (Join-Path $tmpDir ".agents\harness.yaml") -Raw -Encoding UTF8
-            $updatedYaml | Should Match 'version:\s*"4\.1\.0"'
+            $updatedYaml | Should Match 'version:\s*"5\.0\.0"'
             $updatedYaml | Should Match 'stop_gate:\s*"medium_and_large"'
             $updatedYaml | Should Match 'qa_device_check:\s*"never"'
             $updatedYaml | Should Match 'specs_dir:\s*"docs/specs"'
@@ -271,6 +302,17 @@ skills: []
             [System.IO.File]::ReadAllText((Join-Path $tmpDir "_specs\board.json"), $utf8NoBom) | Should Be $boardContent
             (Join-Path $tmpDir "_specs\task-board.md") | Should Exist
             [System.IO.File]::ReadAllText((Join-Path $tmpDir "_specs\task-board.md"), $utf8NoBom) | Should Be $legacyBoardMd
+            [System.IO.File]::ReadAllText((Join-Path $tmpDir ".agents\runtime.json"), $utf8NoBom) | Should Be $customRuntime
+
+            $gi = [System.IO.File]::ReadAllText((Join-Path $tmpDir ".gitignore"), $utf8NoBom)
+            $gi | Should Match "node_modules/"
+            $gi | Should Match "\.env"
+            $gi | Should Match '(?m)^\.worktrees/?\r?$'
+
+            # Idempotencia: segunda execucao nao duplica .worktrees/
+            & $SetupScript -Profile flutter -TargetDir $tmpDir | Out-Null
+            $gi2 = [System.IO.File]::ReadAllText((Join-Path $tmpDir ".gitignore"), $utf8NoBom)
+            ([regex]::Matches($gi2, '(?m)^\.worktrees/?\r?$')).Count | Should Be 1
         }
         finally {
             if (Test-Path $tmpDir) { Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue }
@@ -279,8 +321,8 @@ skills: []
 }
 
 Describe "Test-PowerShellScriptsEncodingAndParse" {
-    It "mantem UTF-8 BOM em setup.ps1 e verify.ps1 e zero erros de parse PS 5.1 nos scripts" {
-        foreach ($rel in @("setup.ps1", ".agents\scripts\verify.ps1")) {
+    It "mantem UTF-8 BOM em setup.ps1, verify.ps1 e worktree.ps1 e zero erros de parse PS 5.1 nos scripts" {
+        foreach ($rel in @("setup.ps1", ".agents\scripts\verify.ps1", ".agents\scripts\worktree.ps1")) {
             $full = Join-Path $RepoRoot $rel
             $bytes = [System.IO.File]::ReadAllBytes($full)
             ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) | Should Be $true

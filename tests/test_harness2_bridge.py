@@ -22,12 +22,12 @@ from harness2.substrate import opencode as h2_opencode  # noqa: E402
 class TestHarness2Bridge(unittest.TestCase):
     def test_validate_flutter_and_web_on_both_surfaces(self) -> None:
         expected = {
-            ("flutter", "opencode"): {"skills": 28, "sub_agents": 4, "scripts": 1},
-            ("flutter", "codex"): {"skills": 28, "sub_agents": 4, "scripts": 1, "hooks": 1},
-            ("react-native", "opencode"): {"skills": 9, "sub_agents": 4, "scripts": 1},
-            ("react-native", "codex"): {"skills": 9, "sub_agents": 4, "scripts": 1, "hooks": 1},
-            ("web-sites", "opencode"): {"skills": 7, "sub_agents": 4, "scripts": 1},
-            ("web-sites", "codex"): {"skills": 7, "sub_agents": 4, "scripts": 1, "hooks": 1},
+            ("flutter", "opencode"): {"skills": 28, "sub_agents": 10, "scripts": 1},
+            ("flutter", "codex"): {"skills": 28, "sub_agents": 10, "scripts": 1, "hooks": 1},
+            ("react-native", "opencode"): {"skills": 9, "sub_agents": 10, "scripts": 1},
+            ("react-native", "codex"): {"skills": 9, "sub_agents": 10, "scripts": 1, "hooks": 1},
+            ("web-sites", "opencode"): {"skills": 7, "sub_agents": 10, "scripts": 1},
+            ("web-sites", "codex"): {"skills": 7, "sub_agents": 10, "scripts": 1, "hooks": 1},
         }
         for (profile, surface), counts in expected.items():
             with self.subTest(profile=profile, surface=surface):

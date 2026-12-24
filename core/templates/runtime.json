@@ -1,0 +1,36 @@
+{
+  "max_concurrent_agents": 10,
+  "wip_limits": {
+    "frontend": 2,
+    "backend": 2,
+    "worker": 3,
+    "qa-independent": 2,
+    "reviewer": 2,
+    "security": 1,
+    "memory": 1
+  },
+  "max_consecutive_rejections": 5,
+  "board_source": "_specs/board.json",
+  "worktree_root": ".worktrees",
+  "skills_library": ".agents/skills_library",
+  "auto_evolve_triggers": [
+    "post_prd",
+    "post_pr_ready"
+  ],
+  "gates": {
+    "verify_ps1": ".agents/scripts/verify.ps1",
+    "verify_sh": ".agents/scripts/verify.sh"
+  },
+  "roles": {
+    "executive": { "model": "inherit" },
+    "architect": { "model": "inherit" },
+    "orchestrator": { "model": "inherit" },
+    "frontend": { "model": "inherit" },
+    "backend": { "model": "inherit" },
+    "worker": { "model": "inherit" },
+    "qa-independent": { "model": "inherit" },
+    "reviewer": { "model": "inherit" },
+    "security": { "model": "inherit" },
+    "memory": { "model": "inherit" }
+  }
+}

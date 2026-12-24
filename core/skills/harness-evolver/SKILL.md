@@ -22,7 +22,12 @@ Alinhada ao repositório oficial [`upstream/harness2`](../../../upstream/harness
 
 Respeite sempre os limites de contexto *always-on* do upstream: **24.000 chars** (OpenCode) e **8.000 chars** (Codex).
 
-## 2. Nível 1 — Task-Level Recursion (`Propose–Probe–Compose`)
+## 2. Gatilhos Automáticos v5 (`post_prd` e `post_pr_ready`)
+Além de falhas no QA/Review, esta skill é acionada automaticamente em dois pontos da esteira (configurados em `.agents/runtime.json` → `auto_evolve_triggers`):
+- **Pós-PRD / Pós-SPEC (`post_prd`):** após aprovação do PRD/SPEC pelo usuário, revisar se surgiram novas regras de domínio, ambiguidades recorrentes ou lacunas de segurança e registrar em `.agents/PROJECT_BRAIN.md` ou `.agents/HARNESS_FEEDBACK.md`.
+- **Pós-`PR_READY` (`post_pr_ready`):** ao finalizar um card em `PR_READY`, revisar o ciclo (retrabalhos, reprovações de QA/Review/Security) e atualizar a skill correspondente, `.agents/experience/` ou `.agents/HARNESS_FEEDBACK.md` com as lições aprendidas.
+
+## 3. Nível 1 — Task-Level Recursion (`Propose–Probe–Compose`)
 Sempre que uma tarefa reprovar no QA Independente, no Gate Humano ou exigir mais de 1 tentativa de autorreparo no `verify.ps1` / `verify.sh`:
 1. **PROPOSE**: identifique a lacuna exata nos componentes `c1..c8` (ex.: regra ausente sobre lock SQLite, conversão nula ou token visual) e formule uma edição mínima e focalizada (omitido = herdado).
 2. **PROBE**: valide a alteração de forma **contrastiva** na mesma tarefa (comparando trace/testes antes vs. depois, **sem** depender de *ground truth* externo ou notas de avaliador).
@@ -31,7 +36,7 @@ Sempre que uma tarefa reprovar no QA Independente, no Gate Humano ou exigir mais
    py bridge/harness2_bridge.py validate --profile all --surface both --jinja-safe
    ```
 
-## 3. Nível 2 — Harnessing-Level Recursion (`Experience Library`)
+## 4. Nível 2 — Harnessing-Level Recursion (`Experience Library`)
 Para que tarefas futuras no mesmo domínio herdem a melhoria:
 1. **Registre na Experience Library (`.agents/experience/`):**
    ```bash
@@ -50,7 +55,7 @@ Para que tarefas futuras no mesmo domínio herdem a melhoria:
 2. **Memória curada & skills locais:** adicione uma subseção `## Armadilhas Conhecidas (Learned Guardrails)` na `SKILL.md` correspondente ou atualize `.agents/PROJECT_BRAIN.md`.
 3. **Promoção upstream:** se o aprendizado for reutilizável entre projetos, registre também uma entrada (`Status: pendente`) em `.agents/HARNESS_FEEDBACK.md` indicando o componente alvo.
 
-## 4. Antipadrões Proibidos
+## 5. Antipadrões Proibidos
 - ❌ Gravar notas numéricas, vereditos de grader ou critérios de avaliador externo em `EXPERIENCE.md` (o upstream bloqueia via `assert_tree_has_no_grader_verdicts`).
 - ❌ Criar skills sem referenciá-las no texto `always_on` ou em `antigravity-skill-orchestrator` (*dead weight*).
 - ❌ Editar arquivos dentro de `upstream/harness2/` diretamente.

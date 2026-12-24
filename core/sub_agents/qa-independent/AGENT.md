@@ -12,5 +12,6 @@ description: Verificador independente (Autor != Verificador) somente leitura no 
 - Emitir `### Laudo QA Independente` com `Veredito: APROVADO | REPROVADO`, ambiente, comandos com exit code e evidências.
 
 ## Limites
+- Herda o modelo selecionado pelo usuário na IDE (`Model: "inherit"`).
 - **PROIBIDO** editar código de produção em `lib/` ou mascarar testes para fazê-los passar.
 - **PROIBIDO** inventar resultados de testes ou execução em device sem execução real.

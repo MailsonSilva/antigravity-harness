@@ -1,6 +1,6 @@
-# 📘 Guia Operacional — Antigravity Harness v4.1
+# 📘 Guia Operacional — Antigravity Harness v5
 
-Referência rápida para uso no dia a dia: comandos de terminal, fluxo automático com Stop Gate Universal, Micro-Plano, Tasks e QA Independente no SO, Kanban Studio e promoção de melhorias.
+Referência rápida para uso no dia a dia: Esteira AI Squad (`executive`, `architect`, `orchestrator`, `frontend`, `backend`, `worker`, `qa-independent`, `reviewer`, `security`, `memory`), biblioteca de skills sob demanda (`.agents/skills_library/`), workflows repetitivos (`auth-login`, `project-setup`, `ci-cd-pipeline`), gatilhos de auto-evolução (`post_prd` / `post_pr_ready`), Kanban Studio e Harness².
 
 > **Novidade v4.1:** **Stop Gate, Micro-Plano, criação de Tasks (`TASK-XX` em `<specs_dir>/board.json` + checklist vivo) e QA Independente no SO real já são automáticos** — você não precisa mais colar prompts longos só para acioná-los.
 > - **Bypass explícito:** para ajustes mecânicos/triviais (typo, formatação, rename isolado), diga explicitamente no prompt *"pode fazer direto"* para pular o Stop Gate.
@@ -51,7 +51,27 @@ Todo projeto instalado recebe `.agents/scripts/verify.ps1` (Windows) e `.agents/
 ### Topologia e Isolamento Git (`.agents/harness.yaml` e `.gitignore`)
 - `.agents/harness.yaml` é gerado e sincronizado automaticamente (`version`, `profile`, `mcp_servers`, `skills`), preservando customizações em `workflow` (`stop_gate`, `require_plan`, `require_tasks`, `independent_qa`, `qa_device_check`, `specs_dir`) e `workspaces` (`design_system_dirs`, `design_system_ignore`, `specs_dir`, `state_management`).
 - Se um projeto legado ainda possuir `_specs/task-board.md`, o instalador **não** apaga o histórico, mas avisa que ele é legado em favor de `_specs/board.json` (recomenda-se arquivar o arquivo antigo).
-- Os instaladores **não** modificam `.gitignore` automaticamente; decida no projeto-alvo se `GEMINI.md` e `.agents/` serão versionados ou mantidos locais no `.gitignore`.
+- Os instaladores garantem apenas `.worktrees/` no `.gitignore` (para isolar Git Worktrees da Esteira AI Squad) sem alterar demais regras; decida no projeto-alvo se `GEMINI.md` e `.agents/` serão versionados ou ignorados.
+
+### Esteira AI Squad v5 (Worktrees, `runtime.json`, `skills_library` e Auto-Evolução)
+- **Skills sob demanda:** apenas as 4 skills core ficam em `.agents/skills/`; as skills de stack (`24` Flutter, `5` RN, `3` Web) ficam em `.agents/skills_library/` e são lidas sob demanda (`máx. 2`) por `frontend`, `backend` e `worker`.
+- **Workflows de alta repetição:** `.agents/workflows/auth-login.md`, `project-setup.md` e `ci-cd-pipeline.md`.
+- **Auto-evolução:** gatilhos `post_prd` e `post_pr_ready` em `.agents/runtime.json` acionam `harness-evolver`.
+- **Configuração de runtime:** `.agents/runtime.json` (copiado de `core/templates/runtime.json` sem sobrescrever se já existir) define `max_concurrent_agents: 10`, `wip_limits`, `max_consecutive_rejections: 5`, `worktree_root: ".worktrees"` e `roles` (todos os 10 papéis com `"model": "inherit"`).
+- **Regras de ouro:** `worker != qa-independent != reviewer`; novo `commit_sha` invalida `qa_status` e `review_status`; `retry_count >= 5` move o card para `BLOCKED_ESCALATION`; merge/deploy ficam fora da esteira (encerra em `PR_READY`).
+- **Gerenciamento de Git Worktrees (`1 card = 1 branch = 1 worktree`):**
+```powershell
+# Windows (PowerShell)
+.\.agents\scripts\worktree.ps1 create CARD-01
+.\.agents\scripts\worktree.ps1 status CARD-01
+.\.agents\scripts\worktree.ps1 remove CARD-01
+```
+```bash
+# Linux / macOS / WSL
+./.agents/scripts/worktree.sh create CARD-01
+./.agents/scripts/worktree.sh status CARD-01
+./.agents/scripts/worktree.sh remove CARD-01
+```
 
 ### Flags úteis
 - **Pular verificação de formatação (`dart format`)** em projetos legados em migração:
@@ -84,8 +104,8 @@ Execute .agents/workflows/plan.md usando spec-discovery para a funcionalidade: [
 ```
 *Após revisar e aprovar `_specs/SPEC.md`, avance para o Passo 2.*
 
-### Passo 2 — Execução TDD em Ondas (`orchestrator` + `worker`)
-Roda na ordem: **Onda 1 (Contratos) → Onda 2 (Fase RED)** → **Onda 3 (Fase GREEN)** → **Onda 4 (`QA Independente`)**, sincronizando `<specs_dir>/board.json` com `Model: "inherit"`:
+### Passo 2 — Execução TDD em Ondas (`orchestrator` + `worker` + `qa-independent` + `reviewer`)
+Roda na máquina de estados **`TODO → REFINING → IN_DEV → DEV_READY → IN_VALIDATION → PR_READY`** (ou **`BLOCKED_ESCALATION`** em 5 reprovações consecutivas), com worktree isolada por card, invalidação por `commit_sha` e `Model: "inherit"`:
 ```text
 Execute .agents/workflows/orchestrate.md para _specs/SPEC.md aprovada. Respeite os Guardrails Negativos e atualize _specs/board.json a cada onda.
 ```

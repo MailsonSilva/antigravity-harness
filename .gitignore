@@ -22,3 +22,6 @@ __pycache__/
 .venv/
 runs/
 .harness2-export/
+
+# Esteira AI Squad (Git Worktrees)
+.worktrees/

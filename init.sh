@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Antigravity Harness Setup & Update (Linux / macOS / WSL)
-# Configura ou atualiza o ambiente Antigravity (v4 Modular) no projeto-alvo.
+# Configura ou atualiza o ambiente Antigravity (v5 Modular) no projeto-alvo.
 # Uso:
 #   ./init.sh                              # modo interativo: pergunta qual stack usar
 #   ./init.sh flutter      [caminho_destino] [--with-optional-mcps] [--init-app] [--app-dir apps/mobile]
@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-HARNESS_VERSION="4.1.0"
+HARNESS_VERSION="5.0.0"
 PROFILE=""
 TARGET_DIR="$(pwd)"
 REPO="MailsonSilva/antigravity-harness"
@@ -227,8 +227,11 @@ if [ -d "$CORE_DIR/sub_agents" ]; then
     cp -R "$CORE_DIR/sub_agents/"* "$AGENTS_DIR/sub_agents/"
 fi
 
-echo "🧠 Instalando skills ($PROFILE_NAME)..."
+echo "🧠 Instalando skills core e biblioteca sob demanda ($PROFILE_NAME)..."
+SKILLS_LIBRARY_DIR="$AGENTS_DIR/skills_library"
+mkdir -p "$SKILLS_LIBRARY_DIR"
 MANAGED_SKILLS=()
+SKILLS_LIBRARY=()
 if [ -d "$CORE_DIR/skills" ]; then
     for s in "$CORE_DIR/skills"/*; do
         [ -d "$s" ] || continue
@@ -242,13 +245,13 @@ if [ -d "$SELECTED_PROFILE_DIR/skills" ]; then
     for s in "$SELECTED_PROFILE_DIR/skills"/*; do
         [ -d "$s" ] || continue
         sname="$(basename "$s")"
-        rm -rf "$SKILLS_DIR/$sname"
-        cp -R "$s" "$SKILLS_DIR/$sname"
-        MANAGED_SKILLS+=("$sname")
+        rm -rf "$SKILLS_LIBRARY_DIR/$sname"
+        cp -R "$s" "$SKILLS_LIBRARY_DIR/$sname"
+        SKILLS_LIBRARY+=("$sname")
     done
 fi
 
-# Remover skills antigas do manifesto que saíram do perfil
+# Remover skills antigas do manifesto que saíram do conjunto core
 if [ -n "$PREV_SKILLS" ]; then
     for old_s in $PREV_SKILLS; do
         keep="false"
@@ -291,18 +294,34 @@ if [ -f "$HARNESS_ROOT/COMANDOS.md" ]; then
 fi
 if [ -d "$HARNESS_ROOT/.agents/scripts" ]; then
     mkdir -p "$AGENTS_DIR/scripts"
-    for script_name in verify.ps1 verify.sh; do
+    for script_name in verify.ps1 verify.sh worktree.ps1 worktree.sh; do
         if [ -f "$HARNESS_ROOT/.agents/scripts/$script_name" ]; then
             cp "$HARNESS_ROOT/.agents/scripts/$script_name" "$AGENTS_DIR/scripts/$script_name"
         fi
     done
     [ -f "$AGENTS_DIR/scripts/verify.sh" ] && chmod +x "$AGENTS_DIR/scripts/verify.sh"
+    [ -f "$AGENTS_DIR/scripts/worktree.sh" ] && chmod +x "$AGENTS_DIR/scripts/worktree.sh"
+fi
+if [ -f "$CORE_DIR/templates/runtime.json" ] && [ ! -f "$AGENTS_DIR/runtime.json" ]; then
+    cp "$CORE_DIR/templates/runtime.json" "$AGENTS_DIR/runtime.json"
+fi
+# Garantir .worktrees/ no .gitignore (exceção pontual da Esteira AI Squad, sem alterar outras regras)
+TARGET_GITIGNORE="$TARGET_DIR/.gitignore"
+if [ -f "$TARGET_GITIGNORE" ]; then
+    if ! grep -qE '^\.worktrees/?\r?$' "$TARGET_GITIGNORE"; then
+        if [ -s "$TARGET_GITIGNORE" ] && [ "$(tail -c 1 "$TARGET_GITIGNORE" | wc -l)" -eq 0 ]; then
+            printf '\n' >> "$TARGET_GITIGNORE"
+        fi
+        printf '# Esteira AI Squad (Git Worktrees)\n.worktrees/\n' >> "$TARGET_GITIGNORE"
+    fi
+else
+    printf '# Esteira AI Squad (Git Worktrees)\n.worktrees/\n' > "$TARGET_GITIGNORE"
 fi
 if [ -f "$CORE_DIR/templates/board.json" ] && [ ! -f "$SPECS_DIR/board.json" ]; then
     cp "$CORE_DIR/templates/board.json" "$SPECS_DIR/board.json"
 fi
 if [ -f "$SPECS_DIR/task-board.md" ]; then
-    echo "⚠️ Detectado '_specs/task-board.md' legado (preservado). A governança v4.1 usa '_specs/board.json'; recomenda-se arquivar o arquivo antigo para evitar ambiguidade."
+    echo "⚠️ Detectado '_specs/task-board.md' legado (preservado). A governança v5 usa '_specs/board.json'; recomenda-se arquivar o arquivo antigo para evitar ambiguidade."
 fi
 if [ -f "$CORE_DIR/templates/PROJECT_BRAIN.md" ] && [ ! -f "$AGENTS_DIR/PROJECT_BRAIN.md" ]; then
     cp "$CORE_DIR/templates/PROJECT_BRAIN.md" "$AGENTS_DIR/PROJECT_BRAIN.md"
@@ -500,6 +519,13 @@ if [ "${#MANAGED_SKILLS[@]}" -gt 0 ]; then
     done < <(printf '%s\n' "${MANAGED_SKILLS[@]}" | LC_ALL=C sort -u)
 fi
 
+SORTED_LIBRARY=()
+if [ "${#SKILLS_LIBRARY[@]}" -gt 0 ]; then
+    while IFS= read -r lline; do
+        [ -n "$lline" ] && SORTED_LIBRARY+=("$lline")
+    done < <(printf '%s\n' "${SKILLS_LIBRARY[@]}" | LC_ALL=C sort -u)
+fi
+
 {
     printf 'version: "%s"\n' "$HARNESS_VERSION"
     printf 'profile: "%s"\n' "$PROFILE_NAME"
@@ -521,6 +547,14 @@ fi
             printf '  - %s\n' "$skey"
         done
     fi
+    if [ "${#SORTED_LIBRARY[@]}" -eq 0 ]; then
+        printf 'skills_library: []\n'
+    else
+        printf 'skills_library:\n'
+        for lkey in "${SORTED_LIBRARY[@]}"; do
+            printf '  - %s\n' "$lkey"
+        done
+    fi
 } > "$HARNESS_YAML_PATH"
 
 # Gravar .agents/.harness-manifest.json
@@ -528,6 +562,12 @@ SKILLS_JSON=""
 for idx in "${!SORTED_SKILLS[@]}"; do
     [ "$idx" -gt 0 ] && SKILLS_JSON+=", "
     SKILLS_JSON+="\"${SORTED_SKILLS[$idx]}\""
+done
+
+LIBRARY_JSON=""
+for idx in "${!SORTED_LIBRARY[@]}"; do
+    [ "$idx" -gt 0 ] && LIBRARY_JSON+=", "
+    LIBRARY_JSON+="\"${SORTED_LIBRARY[$idx]}\""
 done
 
 cat > "$MANIFEST_PATH" <<EOF
@@ -543,11 +583,12 @@ cat > "$MANIFEST_PATH" <<EOF
   "installedAt": "$INSTALLED_AT",
   "updatedAt": "$NOW_UTC",
   "optionalMcpsEnabled": $WITH_OPTIONAL_MCPS,
-  "managedSkills": [$SKILLS_JSON]
+  "managedSkills": [$SKILLS_JSON],
+  "skillsLibrary": [$LIBRARY_JSON]
 }
 EOF
 
-echo "✅ Antigravity Harness v4 configurado com sucesso!"
+echo "✅ Antigravity Harness v5 configurado com sucesso!"
 echo "   - Perfil ativo: $PROFILE_NAME"
 echo "   - Diretrizes:   $TARGET_DIR/GEMINI.md"
 echo "   - Manifesto:    $MANIFEST_PATH"

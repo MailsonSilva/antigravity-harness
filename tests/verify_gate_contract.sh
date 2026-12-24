@@ -5,6 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 INIT_SH="$REPO_ROOT/init.sh"
 VERIFY_SH="$REPO_ROOT/.agents/scripts/verify.sh"
+WORKTREE_SH="$REPO_ROOT/.agents/scripts/worktree.sh"
 
 FAILURES=0
 TMP_DIRS=()
@@ -28,10 +29,10 @@ pass() {
 }
 
 echo "=== 1. Validando sintaxe Bash (bash -n) ==="
-if bash -n "$INIT_SH" && bash -n "$VERIFY_SH"; then
-    pass "bash -n init.sh e verify.sh"
+if bash -n "$INIT_SH" && bash -n "$VERIFY_SH" && bash -n "$WORKTREE_SH"; then
+    pass "bash -n init.sh, verify.sh e worktree.sh"
 else
-    fail "Erro de sintaxe em init.sh ou verify.sh"
+    fail "Erro de sintaxe em init.sh, verify.sh ou worktree.sh"
 fi
 
 echo "=== 2. Testando init.sh flutter (paridade de catalogo e upgrade seguro) ==="
@@ -41,6 +42,8 @@ TMP_DIRS+=("$TMP_INSTALL")
 # Pre-popular estado local + sobras legadas v3 para validar upgrade
 mkdir -p "$TMP_INSTALL/_specs" "$TMP_INSTALL/.agents/rules" "$TMP_INSTALL/.agents/workflows" "$TMP_INSTALL/.agents/skills/custom-local-skill" "$TMP_INSTALL/_references/brand"
 printf '{"schemaVersion":1,"lastModified":"2026-12-01T00:00:00Z","columns":{"backlog":[{"id":"B-1"}]}}' > "$TMP_INSTALL/_specs/board.json"
+printf '{"max_concurrent_agents":4}' > "$TMP_INSTALL/.agents/runtime.json"
+printf 'node_modules/\n' > "$TMP_INSTALL/.gitignore"
 printf '# TASK BOARD LEGADO' > "$TMP_INSTALL/_specs/task-board.md"
 printf '# SPEC LOCAL' > "$TMP_INSTALL/_specs/SPEC.md"
 printf '# BRAIN LOCAL' > "$TMP_INSTALL/.agents/PROJECT_BRAIN.md"
@@ -84,13 +87,14 @@ fi
 if [ ! -f "$TMP_INSTALL/.agents/harness.yaml" ]; then
     fail ".agents/harness.yaml nao foi gerado pelo init.sh"
 else
-    if grep -q 'version: "4.1.0"' "$TMP_INSTALL/.agents/harness.yaml" \
+    if grep -q 'version: "5.0.0"' "$TMP_INSTALL/.agents/harness.yaml" \
         && grep -q 'stop_gate: "medium_and_large"' "$TMP_INSTALL/.agents/harness.yaml" \
         && grep -q 'qa_device_check: "never"' "$TMP_INSTALL/.agents/harness.yaml" \
         && grep -q 'design_system_dirs: \["lib/pages"\]' "$TMP_INSTALL/.agents/harness.yaml" \
         && grep -q 'specs_dir: "docs/specs"' "$TMP_INSTALL/.agents/harness.yaml" \
+        && grep -q '^skills_library:' "$TMP_INSTALL/.agents/harness.yaml" \
         && ! grep -q 'web_performance_seo' "$TMP_INSTALL/.agents/harness.yaml"; then
-        pass ".agents/harness.yaml sincronizado em 4.1.0 preservando workflow e workspaces customizados"
+        pass ".agents/harness.yaml sincronizado em 5.0.0 preservando workflow e workspaces customizados"
     else
         fail ".agents/harness.yaml divergente apos init.sh"
     fi
@@ -98,9 +102,22 @@ fi
 
 if [ "$(cat "$TMP_INSTALL/_specs/board.json")" = '{"schemaVersion":1,"lastModified":"2026-12-01T00:00:00Z","columns":{"backlog":[{"id":"B-1"}]}}' ] \
     && [ -f "$TMP_INSTALL/_specs/task-board.md" ] \
+    && [ "$(cat "$TMP_INSTALL/.agents/runtime.json")" = '{"max_concurrent_agents":4}' ] \
+    && [ -f "$TMP_INSTALL/.agents/scripts/worktree.sh" ] \
+    && [ -f "$TMP_INSTALL/.agents/sub_agents/reviewer/AGENT.md" ] \
+    && [ -f "$TMP_INSTALL/.agents/sub_agents/executive/AGENT.md" ] \
+    && [ -f "$TMP_INSTALL/.agents/sub_agents/security/AGENT.md" ] \
+    && [ -f "$TMP_INSTALL/.agents/sub_agents/memory/AGENT.md" ] \
+    && [ -d "$TMP_INSTALL/.agents/skills_library/clean-architecture" ] \
+    && [ ! -d "$TMP_INSTALL/.agents/skills/clean-architecture" ] \
+    && [ -f "$TMP_INSTALL/.agents/workflows/auth-login.md" ] \
+    && [ -f "$TMP_INSTALL/.agents/workflows/project-setup.md" ] \
+    && [ -f "$TMP_INSTALL/.agents/workflows/ci-cd-pipeline.md" ] \
+    && grep -qE '^\.worktrees/?$' "$TMP_INSTALL/.gitignore" \
+    && grep -q '^node_modules/' "$TMP_INSTALL/.gitignore" \
     && [ "$(cat "$TMP_INSTALL/.agents/PROJECT_BRAIN.md")" = '# BRAIN LOCAL' ] \
     && [ "$(cat "$TMP_INSTALL/.agents/skills/custom-local-skill/SKILL.md")" = '# CUSTOM SKILL' ]; then
-    pass "Estado local, task-board.md legado e skill customizada preservados"
+    pass "Estado local, runtime.json, .gitignore (.worktrees/), task-board.md legado e skill customizada preservados"
 else
     fail "Estado local ou skill customizada foi sobrescrito no upgrade"
 fi
@@ -183,6 +200,27 @@ if "$VERIFY_SH" --skip-tests --skip-format --app-path "$TMP_LEGACY" >/dev/null 2
 else
     fail "verify.sh falhou mesmo com --skip-format"
 fi
+
+echo "=== 4. Testando worktree.sh (create, status e remove) ==="
+TMP_WT_REPO="$(mktemp -d)"
+TMP_DIRS+=("$TMP_WT_REPO")
+(
+    cd "$TMP_WT_REPO"
+    git init -q
+    git config user.email "test@example.com"
+    git config user.name "Test User"
+    printf 'hi\n' > README.md
+    git add README.md
+    git commit -q -m "init"
+    "$WORKTREE_SH" create CARD-BASH-01 >/dev/null
+    STATUS_OUT="$("$WORKTREE_SH" status CARD-BASH-01)"
+    HEAD_SHA="$(git rev-parse HEAD)"
+    [ -d "$TMP_WT_REPO/.worktrees/CARD-BASH-01" ]
+    printf '%s\n' "$STATUS_OUT" | grep -q "branch=squad/CARD-BASH-01"
+    printf '%s\n' "$STATUS_OUT" | grep -q "commit_sha=$HEAD_SHA"
+    "$WORKTREE_SH" remove CARD-BASH-01 >/dev/null
+    [ ! -d "$TMP_WT_REPO/.worktrees/CARD-BASH-01" ]
+) && pass "worktree.sh create, status e remove funcionando" || fail "worktree.sh falhou no ciclo create/status/remove"
 
 if [ "$FAILURES" -gt 0 ]; then
     echo "❌ Total de falhas: $FAILURES" >&2

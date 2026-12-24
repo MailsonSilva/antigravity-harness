@@ -34,7 +34,7 @@ Você atua como o avaliador prévio de execução no harness. Seu papel é imped
 
 ## Tabela de Roteamento (tarefa → subagente Antigravity + skills)
 
-Ao delegar via `invoke_subagent`, use **sempre** um `TypeName` nativo (`"self"` para edição/execução, `"research"` para leitura/descoberta) com o `Role` abaixo, e instrua o subagente no `Prompt` a ler `.agents/skills/<skill>/SKILL.md` (no máximo 2 skills por delegação).
+Ao delegar via `invoke_subagent`, use **sempre** um `TypeName` nativo (`"self"` para edição/execução, `"research"` para leitura/descoberta) com o `Role` abaixo, e instrua o subagente no `Prompt` a ler `.agents/skills_library/<skill>/SKILL.md` (skills de stack sob demanda) ou `.agents/skills/<skill>/SKILL.md` (skills core) — no máximo 2 skills por delegação.
 
 | Tarefa | `TypeName` | `Role` Sugerido | Skills (ordem de prioridade) |
 |---|---|---|---|
@@ -75,5 +75,5 @@ Ao delegar via `invoke_subagent`, use **sempre** um `TypeName` nativo (`"self"` 
 
 ## Protocolo de Decisão
 - Nunca carregue mais de duas skills simultaneamente no mesmo turno ou subagente.
-- No `Prompt` de todo `invoke_subagent`, inclua explicitamente: *"Leia `.agents/skills/<skill>/SKILL.md` antes de executar."*
+- No `Prompt` de todo `invoke_subagent`, inclua explicitamente: *"Leia `.agents/skills_library/<skill>/SKILL.md` (ou `.agents/skills/<skill>/SKILL.md` para skills core) antes de executar."*
 - Garanta que as regras contidas em `GEMINI.md` na raiz do projeto sejam o teto máximo de conformidade.

@@ -66,5 +66,8 @@ Escrever uma **Micro-Spec** enxuta (uma fatia vertical por vez, legível em ~2 m
 - Comando de testes: `[flutter test <arquivo> | npm test]`
 ```
 
-### Passo 4: Stop Gate (Aprovação Humana)
-Apresentar um resumo executivo da `<specs_dir>/SPEC.md` (ou do Micro-Plano inline) ao usuário e aguardar aprovação explícita antes de criar tasks ou invocar `orchestrate.md`.
+### Passo 4: Stop Gate (Aprovação Humana) & Gatilho Pós-PRD
+Apresentar um resumo executivo da `<specs_dir>/SPEC.md` (ou do PRD / Micro-Plano inline) ao usuário e aguardar aprovação explícita antes de criar tasks ou invocar `orchestrate.md`.
+
+### Passo 5: Auto-Revisão Pós-PRD (`harness-evolver`)
+Imediatamente após a aprovação do PRD/SPEC (gatilho `post_prd`), acionar `harness-evolver` (junto ao módulo `memory`) para verificar se surgiram novas regras de domínio, lacunas recorrentes ou riscos de segurança que devam ser registrados em `.agents/PROJECT_BRAIN.md`, `.agents/HARNESS_FEEDBACK.md` ou na skill correspondente.

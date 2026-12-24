@@ -1,40 +1,41 @@
-# Workflow: Orquestração e Execução Concorrente (`orchestrator` / `worker` / `qa-independent`)
+# Workflow: Orquestração AI Squad (`orchestrator` / `worker` / `qa-independent` / `reviewer`)
 
-**Política de Modelo**: `inherit` (todos os papéis herdam o modelo escolhido na IDE Antigravity).
-**Coordenador**: `orchestrator` (decomposição em ondas TDD, board e revisão de diffs).
-**Workers**: `worker` (execução atômica, pontual e paralela).
-**Verificador**: `qa-independent` (2º agente limpo, somente verificação no SO real).
+**Política de Modelo**: `inherit` (todos os papéis herdam o modelo escolhido na IDE Antigravity; configurável em `.agents/runtime.json`).
+**Coordenador**: `orchestrator` (fila, WIP, ondas TDD, worktrees e máquina de estados).
+**Workers**: `worker` (execução atômica, isolada em Git Worktree).
+**Verificadores**: `qa-independent` e `reviewer` (agentes independentes, somente verificação; `worker != qa-independent != reviewer`).
 **Pré-requisito**: Plano (Micro-Plano inline ou `<specs_dir>/SPEC.md`) aprovado explicitamente pelo usuário no Stop Gate (`workflow.specs_dir` em `.agents/harness.yaml`, fallback `workspaces.*.specs_dir`, padrão `_specs`).
 
 ---
 
-## 1. Papel do Orquestrador & Tasks Obrigatórias
+## 1. Papel do Orquestrador, WIP & Máquina de Estados
 Assim que o plano for aprovado e **antes** da 1ª edição de código:
-1. **Checklist vivo no chat:** inicializar a ferramenta de steps/tasks (ex.: `update_steps`) cobrindo: `Plano aprovado` → `Tasks no board` → `Testes RED` → `Implementação GREEN` → `QA Independente no SO` → `Fechamento`.
-2. **Board persistente (`<specs_dir>/board.json`):** criar/sincronizar as tarefas `TASK-XX` (`schemaVersion: 1`, `lastModified` ISO-8601) com os campos compatíveis com `harness-studio.html`:
-   - `id`: `"TASK-XX"`
-   - `title`: título curto e objetivo
-   - `column`: `"backlog"` → `"red"` → `"green"` → `"review"` → `"done"`
-   - `owner`: `"author"` | `"worker"` | `"qa-independent"`
-   - `qaStatus`: `"pending"` | `"approved"` | `"rejected"` (opcional retrocompatível)
-   - `qaEvidence`: comando executado + exit code (opcional retrocompatível)
-   - `updatedAt`: ISO-8601
-3. **Proibição de salto:** é proibido mover uma task diretamente de `backlog` ou `green` para `done` sem passar por `review` (onde ocorre o QA Independente).
-4. **Ondas TDD baseadas em dependências:**
-   - **Onda 1 (Base & Contratos)**: Entidades de Domínio, Interfaces de Repositório, Migrations ou Schemas de Dados.
-   - **Onda 2 (Fase RED — TDD First)**: Testes unitários/widget mapeados 1:1 dos critérios da SPEC/Micro-Plano e confirmação da falha inicial (mover para `"red"`).
-   - **Onda 3 (Fase GREEN — Implementação Paralela)**: Implementação mínima para passar nos testes da Onda 2 (mover para `"green"` e, ao concluir, para `"review"`).
-   - **Onda 4 (QA Independente no SO Real)**: Despacho obrigatório do 2º agente limpo (`Role: "QA Independente"`, `Workspace: "inherit"`) antes de mover para `"done"`.
+1. **Ler `.agents/runtime.json`:** respeitar `max_concurrent_agents` (padrão `10`), `wip_limits` (`worker: 3`, `qa-independent: 2`, `reviewer: 2`), `max_consecutive_rejections` (padrão `5`) e `worktree_root` (padrão `.worktrees`).
+2. **Checklist vivo no chat:** inicializar a ferramenta de steps/tasks (ex.: `update_steps`) cobrindo: `Plano aprovado` → `Tasks no board` → `Testes RED` → `Implementação GREEN` → `QA Independente + Review` → `PR_READY`.
+3. **Board persistente (`<specs_dir>/board.json`):** criar/sincronizar as tarefas `TASK-XX` (`schemaVersion: 1`, `lastModified` ISO-8601) preservando compatibilidade com `harness-studio.html`:
+   - Campos Studio (`schemaVersion: 1`): `id`, `title`, `column` (`"backlog"` → `"red"` → `"green"` → `"review"` → `"done"`), `owner` (`"author"` | `"worker"` | `"qa-independent"` | `"reviewer"`), `qaStatus` (`"pending"` | `"approved"` | `"rejected"`), `qaEvidence`, `updatedAt`.
+   - Campos Esteira AI Squad: `state`, `branch` (`"squad/<card-id>"`), `worktree` (`".worktrees/<card-id>"`), `commit_sha`, `qa_status`, `qa_sha`, `review_status`, `review_sha` e `retry_count` (inicia em `0`).
+4. **Máquina de Estados Obrigatória (mapeada sobre `column`):**
+   - `TODO` (`backlog`): card criado aguardando refinamento.
+   - `REFINING` (`backlog`): `architect` fecha dúvidas de negócio, Guardrails Negativos e critérios verificáveis.
+   - `IN_DEV` (`red` / `green`): worktree criada (`worktree.ps1 create <card-id>` / `worktree.sh create <card-id>`); `worker` executa `RED → GREEN` isoladamente.
+   - `DEV_READY` (`green`): `worker` commita na branch `squad/<card-id>` e registra o novo `commit_sha`. **Qualquer novo `commit_sha` invalida automaticamente `qa_status` e `review_status` (volta para `"pending"` e limpa `qa_sha`/`review_sha`).**
+   - `IN_VALIDATION` (`review`): `qa-independent` e `reviewer` distintos de `worker` validam exatamente o `commit_sha` atual.
+   - `PR_READY` (`done`): estado final da esteira somente quando `qa_status == "approved"`, `qa_sha == commit_sha`, `review_status == "REVIEW_APPROVED"` e `review_sha == commit_sha`. **Merge e deploy ficam fora da esteira (decisão humana).**
+   - `BLOCKED_ESCALATION` (`review`): acionado automaticamente quando `retry_count >= 5` (5 reprovações consecutivas).
+5. **Proibição de salto:** é proibido mover uma task diretamente de `backlog` ou `green` para `done` sem passar por `review` (`IN_VALIDATION`).
 
 ---
 
-## 2. Protocolo de Despacho para Subagentes Worker (Ondas 1–3)
+## 2. Protocolo de Isolamento & Despacho para Subagentes Worker (`IN_DEV`)
 
-Para cada tarefa elegível da onda atual:
-1. Invoque um subagente via `invoke_subagent` com `TypeName: "self"` (ou `"research"` para exploração), `Model: "inherit"`, e `Workspace: "branch"`/`"share"` ou `"inherit"` (quando arquivos forem estritamente disjuntos).
-2. Forneça um briefing focado:
+1. Criar worktree exclusiva antes de despachar o `worker` (`1 card = 1 branch = 1 worktree`):
+   - Windows: `.\.agents\scripts\worktree.ps1 create <card-id>`
+   - Linux/macOS: `./.agents/scripts/worktree.sh create <card-id>`
+2. Invoque um subagente via `invoke_subagent` com `TypeName: "self"` (ou `"research"` para exploração), `Model: "inherit"`, respeitando `wip_limits.worker`:
    ```markdown
    Você é um worker executor para a tarefa: [TASK-ID: Nome].
+   Worktree isolada: .worktrees/<card-id> (branch squad/<card-id>)
    Arquivos alvo:
    - [caminho/do/arquivo_1]
 
@@ -42,43 +43,36 @@ Para cada tarefa elegível da onda atual:
    - [arquivos/módulos fora de escopo]
 
    Instruções:
-   - Leia `.agents/skills/<skill>/SKILL.md` antes de executar (se aplicável).
-   - Implemente estritamente o escopo solicitado sem alterar arquivos fora do alvo.
-   - Siga as regras em GEMINI.md.
-   - Execute o teste unitário local correspondente antes de reportar.
-   - Retorne apenas a lista de arquivos criados/modificados e o resultado do teste.
+   - Leia `.agents/skills/<skill>/SKILL.md` antes de executar (máx. 2 skills).
+   - Implemente estritamente dentro da worktree e dos arquivos alvo.
+   - Siga as regras em GEMINI.md e execute o teste local antes de commitar.
+   - Retorne arquivos alterados, resultado do teste e o novo `commit_sha`.
    ```
+3. Ao receber o novo `commit_sha`, atualizar o card para `DEV_READY` e **invalidar** `qa_status`/`review_status` (`"pending"`) se `commit_sha != qa_sha` ou `commit_sha != review_sha`.
 
 ---
 
-## 3. Onda 4 — QA Independente no SO Real (Autor ≠ Verificador)
+## 3. Onda 4 — Validação Independente (`IN_VALIDATION`: `qa-independent` + `reviewer`)
 
-Quando as tarefas estiverem em `review` (e `workflow.independent_qa: true` em `.agents/harness.yaml`), o Orquestrador **deve** despachar um 2º agente limpo via `invoke_subagent`:
-- `TypeName`: `"self"`
-- `Role`: `"QA Independente"`
-- `Workspace`: `"inherit"` (lê exatamente o estado real do workspace após as edições, no mesmo SO do usuário).
+Separação obrigatória: **`worker != qa-independent != reviewer`**. Quando o card entrar em `IN_VALIDATION` (`column: "review"`), despache dois agentes limpos (podem rodar em paralelo respeitando `wip_limits`):
 
-### Prompt Canônico do QA Independente
+### 3.1. Subagente `qa-independent`
+- `TypeName`: `"self"`, `Role`: `"QA Independente"`, `Workspace`: `"inherit"` (lê a worktree `.worktrees/<card-id>` no SO real).
 ```markdown
 Você é o agente QA Independente (somente verificação).
 Você está PROIBIDO de editar arquivos de produção em `lib/` ou mascarar testes para fazê-los passar.
 
-Objetivo / Critérios de Aceitação:
-- [Dado / Quando / Então]
-
-Arquivos esperados no escopo:
-- [lista de arquivos]
-
-Guardrails Negativos (Não Tocar):
-- [arquivos/módulos fora de escopo]
-
+Card / Worktree / Commit: [TASK-ID] | .worktrees/<card-id> | commit_sha: <sha>
+Critérios de Aceitação: [Dado / Quando / Então]
+Arquivos esperados no escopo: [lista de arquivos]
+Guardrails Negativos (Não Tocar): [arquivos/módulos fora de escopo]
 Política de device: qa_device_check = [auto | always | never]
 
 Instruções obrigatórias:
 1. Nível 1 (Host OS — Obrigatório):
    - Windows: execute `.\.agents\scripts\verify.ps1` (com `-SkipFormat` somente se explicitamente autorizado).
    - Linux/macOS: execute `./.agents/scripts/verify.sh`.
-   - Execute `git status --short` e `git diff --stat` e valide que nenhum Guardrail Negativo foi violado.
+   - Execute `git status --short`, `git diff --stat` e valide que `git rev-parse HEAD` == `commit_sha`.
 2. Nível 2 (Condicional — Device/AVD):
    - Somente se `qa_device_check` for `auto` ou `always` e houver mudança crítica de UI/navegação/persistência:
    - Verifique `pubspec.yaml` antes de exigir `integration_test` ou `patrol`.
@@ -87,6 +81,7 @@ Instruções obrigatórias:
 
 ### Laudo QA Independente
 - **Veredito:** `APROVADO` | `REPROVADO`
+- **Commit SHA validado:** `<sha>`
 - **SO / Ambiente:** [Windows PowerShell 5.1 / Linux / macOS] | Device/AVD: [id ou "nenhum"]
 - **Comandos executados (com exit code):**
   - `.\.agents\scripts\verify.ps1` → exit `0`
@@ -97,15 +92,20 @@ Instruções obrigatórias:
 - **Bloqueios / Falhas (se REPROVADO):** stack trace / arquivo:linha / reprodução mínima
 ```
 
-### Loop de Retorno e Limite de Segurança
-- Se **`Veredito: APROVADO`**: atualizar `qaStatus: "approved"`, `qaEvidence` (resumo + exit code), `owner: "qa-independent"`, `updatedAt` e mover para `"done"` em `<specs_dir>/board.json`.
-- Se **`Veredito: REPROVADO`**: atualizar `qaStatus: "rejected"`, registrar motivo em `qaEvidence`/`feedback`, **mover a task de `review` de volta para `red`/`green`**, corrigir (ou despachar worker corretivo) e **re-executar um novo agente `QA Independente`**.
-- **Escalonamento obrigatório:** após **2 reprovações consecutivas** na mesma task, pare o loop automático e escale ao usuário com o diagnóstico e os laudos coletados.
+### 3.2. Subagente `reviewer`
+- `TypeName`: `"self"`, `Role`: `"Code Reviewer"`, `Workspace`: `"inherit"` (lê a worktree `.worktrees/<card-id>`, seguindo `core/sub_agents/reviewer/AGENT.md`).
+- Revisa escopo, segurança, regressão e caça-testes falsos positivos no `commit_sha` alvo.
+- Emite `REVIEW_APPROVED` ou `REVIEW_REJECTED` atrelado ao `commit_sha` (`review_status` e `review_sha`).
+
+### Loop de Retorno e Circuit Breaker (`retry_count >= 5`)
+- **Aprovado para `PR_READY`:** somente quando `qa_status == "approved"` (`qa_sha == commit_sha`) **e** `review_status == "REVIEW_APPROVED"` (`review_sha == commit_sha`). Atualizar `qaStatus: "approved"`, `qaEvidence`, `owner: "qa-independent"`, `updatedAt`, `state: "PR_READY"`, `column: "done"`.
+- **Reprovado (`REPROVADO` ou `REVIEW_REJECTED`):** incrementar `retry_count`, atualizar `qaStatus: "rejected"` / `review_status`, registrar motivo em `qaEvidence`/`feedback`, **mover o card de volta para `IN_DEV` (`red`/`green`)** para correção e re-executar novos `qa-independent` + `reviewer` sobre o novo `commit_sha`.
+- **Circuit Breaker obrigatório:** após **5 reprovações consecutivas** (`retry_count >= 5`), mover o card para `BLOCKED_ESCALATION`, parar o loop automático e escalar ao operador humano perguntando se deve fatiar a tarefa ou tentar novamente.
 
 ---
 
-## 4. Conclusão da Entrega
-Quando todas as tarefas tiverem `Veredito: APROVADO` e estiverem em `done`:
-1. Atualizar o checklist da `<specs_dir>/SPEC.md` (se existir), confirmar `<specs_dir>/board.json` sincronizado (`lastModified`), atualizar o checklist vivo no chat e atualizar `Último Handoff & Decisões Recentes` em `.agents/PROJECT_BRAIN.md`.
-2. **Retroalimentação Obrigatória (`harness-evolver`)**: sempre que houver retrabalho, reprovação de QA ou armadilha recorrente, registrar uma entrada (`Status: pendente`) em `.agents/HARNESS_FEEDBACK.md`.
-3. Apresentar ao usuário o relatório final contendo: arquivos alterados, resumo do `Laudo QA Independente` (exit code 0) e próximos passos.
+## 4. Conclusão da Entrega (`PR_READY`) & Gatilho Pós-`PR_READY`
+Quando todas as tarefas atingirem `PR_READY` (com `qa_sha == review_sha == commit_sha`):
+1. Atualizar o checklist da `<specs_dir>/SPEC.md` (se existir), confirmar `<specs_dir>/board.json` sincronizado (`lastModified`), atualizar o checklist vivo no chat e acionar `memory` para sincronizar `Último Handoff & Decisões Recentes` em `.agents/PROJECT_BRAIN.md`.
+2. **Auto-Evolução Pós-`PR_READY` (`harness-evolver`)**: disparar obrigatoriamente o gatilho `post_pr_ready` para revisar o ciclo e atualizar skills, fluxos, `.agents/experience/` ou `.agents/HARNESS_FEEDBACK.md` (`Status: pendente`) com as lições aprendidas.
+3. **Humano no comando final:** não execute `merge` nem deploy em produção automaticamente; informe o operador humano com resumo de arquivos alterados, `commit_sha`, `Laudo QA Independente`, resultado do `reviewer` e status `PR_READY`.

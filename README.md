@@ -10,10 +10,14 @@ O harness **não escolhe nem força modelos**: todos os papéis e subagentes her
 
 | Papel | Subagente (`c5`) | Responsabilidade Principal | Workflow / Ação |
 |---|---|---|---|
+| **Diretor Geral (CEO/CTO Virtual)** | `executive` | Visão, PRD, metas, memória e delegação ao squad | Dispara `plan.md`, delega ao `orchestrator` e aciona `harness-evolver` |
 | **Arquiteto** | `architect` | Requisitos, modelagem de dados e contratos técnicos | Executa `core/workflows/plan.md` gerando `<specs_dir>/SPEC.md` |
-| **Orquestrador** | `orchestrator` | Coordenação, ondas TDD, `board.json` e revisão de diffs | Executa `core/workflows/orchestrate.md` despachando subagentes |
-| **Worker** | `worker` | Execução atômica paralela em workspaces isolados (`branch`/`share`) | Implementação de fatias verticais, componentes e testes |
-| **QA Independente** | `qa-independent` | Verificação somente leitura no SO real (`Autor ≠ Verificador`) | Roda `verify.{ps1,sh}` multi-stack e emite `Laudo QA Independente` |
+| **Orquestrador** | `orchestrator` | Fila, WIP, ondas TDD, `board.json` e worktrees | Executa `core/workflows/orchestrate.md` (`TODO → PR_READY` / `BLOCKED_ESCALATION`) |
+| **Frontend / Backend / Worker** | `frontend`, `backend`, `worker` | Execução isolada em Git Worktree (`squad/<card-id>`) | Lê no máx. 2 skills **sob demanda** de `.agents/skills_library/` |
+| **QA Independente** | `qa-independent` | Verificação somente leitura no SO real (`worker != qa != reviewer`) | Roda `verify.{ps1,sh}` atrelado ao `commit_sha` e emite laudo |
+| **Code Reviewer** | `reviewer` | Escopo, segurança, regressão e caça-testes falsos positivos | Emite `REVIEW_APPROVED` / `REVIEW_REJECTED` atrelado ao `commit_sha` |
+| **Segurança (contínuo)** | `security` | Segredos, OWASP, injection/XSS e exposição de dados | Atua no PRD/SPEC e em `IN_VALIDATION` |
+| **Memória (contínuo)** | `memory` | Consistência de `PROJECT_BRAIN`/`EXPERIENCE` e anti-alucinação | Valida evidências reais inter-ambientes |
 
 ---
 
@@ -86,11 +90,9 @@ antigravity-harness/
 ├── core/                                # Núcleo compartilhado independente de stack
 │   ├── GEMINI.base.md                   # Protocolo base pt-BR, subagentes e verification gate
 │   ├── skills/                          # antigravity-skill-orchestrator, spec-discovery, skill-creator, harness-evolver
-│   ├── sub_agents/                      # c5: architect, orchestrator, worker, qa-independent (copiados para .agents/sub_agents/)
-│   ├── templates/                       # board.json, PROJECT_BRAIN.md, HARNESS_FEEDBACK.md, EXPERIENCE.md, DESIGN_SYSTEM.md
-│   └── workflows/
-│       ├── plan.md                      # Workflow Arquiteto: Geração da SPEC.md
-│       └── orchestrate.md               # Workflow Orquestrador: Ondas TDD RED -> GREEN -> review -> done
+│   ├── sub_agents/                      # c5: executive, architect, orchestrator, frontend, backend, worker, qa-independent, reviewer, security, memory
+│   ├── templates/                       # board.json, runtime.json, PROJECT_BRAIN.md, HARNESS_FEEDBACK.md, EXPERIENCE.md, DESIGN_SYSTEM.md
+│   └── workflows/                       # plan, orchestrate, auth-login, project-setup, ci-cd-pipeline
 ├── bridge/                              # Runtime bridge Python (zero deps) para upstream/harness2
 │   ├── harness2_bridge.py               # validate | export | record-experience | run-demo
 │   └── scripts/verify_harness.py        # c7: auditoria estrutural leve + hook Codex

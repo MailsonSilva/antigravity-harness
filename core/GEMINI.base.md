@@ -1,4 +1,4 @@
-# Diretrizes Base do Antigravity (Core Protocol v4.1)
+# Diretrizes Base do Antigravity (Core Protocol v5)
 
 Protocolo universal obrigatório para o modelo coordenador e todos os subagentes neste workspace.
 
@@ -45,19 +45,22 @@ O planejamento é ativo por padrão, sem depender de invocação manual de `work
 Assim que o usuário aprovar o plano (e **antes** da 1ª edição de código):
 1. **Checklist vivo no chat** (ex.: `update_steps`, quando disponível), cobrindo explicitamente: `Plano aprovado` → `Tasks no board` → `Testes RED` → `Implementação GREEN` → `QA Independente no SO` → `Fechamento`.
 2. **Board persistente (`<specs_dir>/board.json`):** crie entradas `TASK-XX` compatíveis com `harness-studio.html`:
-   - `id` (`"TASK-XX"`), `title`, `column` (`"backlog"` → `"red"` → `"green"` → `"review"` → `"done"`), `owner` (`"author"` / `"worker"` / `"qa-independent"`), `qaStatus` (`"pending" | "approved" | "rejected"`), `qaEvidence` (comando + exit code) e `updatedAt` / `lastModified` (ISO-8601).
-3. **Proibição de salto:** é proibido mover uma task diretamente de `backlog` ou `green` para `done` sem passar por `review` (onde ocorre o QA Independente).
+   - `id` (`"TASK-XX"`), `title`, `column` (`"backlog"` → `"red"` → `"green"` → `"review"` → `"done"`), `owner` (`"author"` / `"worker"` / `"qa-independent"` / `"reviewer"`), `qaStatus` (`"pending" | "approved" | "rejected"`), `qaEvidence` (comando + exit code) e `updatedAt` / `lastModified` (ISO-8601).
+   - Campos da Esteira AI Squad: `state` (`TODO` → `REFINING` → `IN_DEV` → `DEV_READY` → `IN_VALIDATION` → `PR_READY`, ou `BLOCKED_ESCALATION` em `retry_count >= 5`), `branch` (`squad/<card-id>`), `worktree` (`.worktrees/<card-id>`), `commit_sha`, `qa_status`, `qa_sha`, `review_status`, `review_sha` e `retry_count`.
+3. **Proibição de salto:** é proibido mover uma task diretamente de `backlog` ou `green` para `done` sem passar por `review` (`IN_VALIDATION`).
 
 ---
 
 ## 5. Papéis Agnósticos de Modelo (`inherit`) & Delegação Paralela
 O harness **não força nem troca modelos**: todos os papéis e subagentes herdam o modelo escolhido por você na IDE (`Model: "inherit"`):
-- **Arquiteto (`architect`)**: requisitos, PRDs, modelagem de dados e `<specs_dir>/SPEC.md` fechada.
-- **Orquestrador (`orchestrator`)**: coordenação operacional, ondas TDD, despacho de workers e revisão de diffs.
-- **Worker (`worker`)**: fatias verticais atômicas e isoladas executadas em paralelo.
-1. **Triagem Cognitiva (`antigravity-skill-orchestrator`)**: consulte `.agents/skills/antigravity-skill-orchestrator/SKILL.md` para selecionar `TypeName` (`self` ou `research`), `Role` e até 2 skills aplicáveis.
-2. **Briefing Completo**: instrua leitura de `.agents/skills/<skill>/SKILL.md`, arquivos alvo, Guardrails Negativos, contrato esperado e validação local.
-3. **Isolamento**: use `branch`/`share` para workers paralelos de edição e `inherit` para leitura/QA.
+- **Diretor Geral (`executive`)**: CEO/CTO Virtual — PRD, metas, governança de memória, delegação ao squad e gatilhos de auto-revisão.
+- **Arquiteto (`architect`)**: requisitos, modelagem de dados e `<specs_dir>/SPEC.md` fechada.
+- **Orquestrador (`orchestrator`)**: coordenação operacional, WIP, ondas TDD, despacho e revisão de diffs.
+- **Especialistas (`frontend`, `backend`, `worker`)**: execução atômica e isolada em Git Worktree (`1 card = 1 branch = 1 worktree` em `.worktrees/<card-id>`), lendo no máximo 2 skills **sob demanda** de `.agents/skills_library/`.
+- **Verificadores e Módulos Contínuos (`qa-independent`, `reviewer`, `security`, `memory`)**: somente verificação (`worker != qa-independent != reviewer`), segurança contínua e controle de memória anti-alucinação inter-ambientes.
+1. **Triagem Cognitiva (`antigravity-skill-orchestrator`)**: consulte `.agents/skills/antigravity-skill-orchestrator/SKILL.md` para selecionar `TypeName` (`self` ou `research`), `Role` e até 2 skills aplicáveis (em `.agents/skills/` ou `.agents/skills_library/`).
+2. **Briefing Completo**: instrua leitura de `.agents/skills_library/<skill>/SKILL.md` (ou `.agents/skills/<skill>/SKILL.md` para core), arquivos alvo, Guardrails Negativos, contrato esperado e validação local.
+3. **Isolamento**: use `worktree.ps1`/`.sh` (`branch`/`share`) para workers paralelos de edição e `inherit` para leitura/QA/Review/Security/Memory.
 
 ---
 
@@ -69,11 +72,13 @@ Separação obrigatória **Autor × Verificador** antes de qualquer `done` (quan
    - **Nível 1 — Obrigatório (Host OS):** `.\.agents\scripts\verify.ps1` (Windows) ou `./.agents/scripts/verify.sh` (Linux/macOS) + `git diff --stat` contra Guardrails Negativos.
    - **Nível 2 — Condicional (`qa_device_check: auto | always`):** verifique `pubspec.yaml` antes de exigir `integration_test`/`patrol`; se não houver device/AVD conectado em modo `auto`, registre `"Nível 2 não executado: nenhum device/AVD conectado"`.
 4. **Laudo Obrigatório (`### Laudo QA Independente`):** deve conter `Veredito: APROVADO | REPROVADO`, SO/ambiente/device, comandos com exit code, critérios de aceitação, violação de Guardrails Negativos e bloqueios (se reprovado).
-5. **Loop de Retorno e Escalonamento:** em caso de `REPROVADO`, mova a task de `review` de volta para `red`/`green`, corrija e re-execute um novo `QA Independente`. Após **2 reprovações consecutivas**, pare o loop automático e escale ao usuário com o diagnóstico.
+5. **Invalidação por `commit_sha`, Loop de Retorno e Escalonamento:** qualquer novo `commit_sha` do `worker` invalida automaticamente `qa_status` e `review_status` (retornando para `"pending"` e limpando `qa_sha`/`review_sha`). Um card só avança para `PR_READY` com `qa_sha == review_sha == commit_sha`. Em caso de `REPROVADO` ou `REVIEW_REJECTED`, incremente `retry_count`, mova a task de `review` de volta para `red`/`green`, corrija e re-execute novos `QA Independente` e `reviewer` sobre o novo `commit_sha`. Após **5 reprovações consecutivas** (`retry_count >= 5`), mova o card para `BLOCKED_ESCALATION`, pare o loop automático e escale ao usuário com o diagnóstico.
 6. **Anti-Alucinação**: proibido declarar testes verdes ou execução em device sem execução real de ferramentas.
 
 ---
 
-## 7. Governança & Isolamento Git
-- **Specs & Board**: a governança única v4.1 usa `<specs_dir>/SPEC.md` + `<specs_dir>/board.json` (configurável em `.agents/harness.yaml`, padrão `_specs`). Arquivos legados de quadro em Markdown não devem receber novas tarefas.
-- **Política de `.gitignore`**: `setup.ps1` e `init.sh` **não** alteram `.gitignore` automaticamente. Versionar `GEMINI.md` e `.agents/` ou ignorá-los localmente via `.gitignore` é decisão explícita do projeto consumidor.
+## 7. Governança, Auto-Evolução & Isolamento Git
+- **Auto-Revisão Contínua (`harness-evolver`):** acione obrigatoriamente revisão de lições aprendidas **pós-PRD** e **pós-`PR_READY`** (atualizando `.agents/PROJECT_BRAIN.md`, `.agents/experience/`, `.agents/HARNESS_FEEDBACK.md` ou skills com evidências reais).
+- **Workflows de Alta Repetição:** use `.agents/workflows/auth-login.md`, `project-setup.md` e `ci-cd-pipeline.md` para demandas recorrentes.
+- **Specs & Board**: a governança única v5 usa `<specs_dir>/SPEC.md` + `<specs_dir>/board.json` (configurável em `.agents/harness.yaml`, padrão `_specs`). Arquivos legados de quadro em Markdown não devem receber novas tarefas.
+- **Política de `.gitignore`**: `setup.ps1` e `init.sh` garantem apenas a entrada `.worktrees/` no `.gitignore` (para isolar Git Worktrees da Esteira AI Squad), sem alterar demais regras existentes. Versionar `GEMINI.md` e `.agents/` ou ignorá-los localmente via `.gitignore` é decisão explícita do projeto consumidor.

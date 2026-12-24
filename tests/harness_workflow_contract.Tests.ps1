@@ -110,13 +110,120 @@ Describe "Test-IndependentQaContract" {
 }
 
 Describe "Test-QaMaxRetryEscalation" {
-    It "define retorno de review para red/green e escalonamento apos 2 reprovacoes consecutivas" {
+    It "define retorno de review para red/green e escalonamento apos 5 reprovacoes consecutivas (BLOCKED_ESCALATION)" {
         $base = Get-Content -Path $GeminiBasePath -Raw -Encoding UTF8
         $orchWf = Get-Content -Path $OrchestrateWorkflowPath -Raw -Encoding UTF8
+        $orchAgent = Get-Content -Path (Join-Path $RepoRoot "core\sub_agents\orchestrator\AGENT.md") -Raw -Encoding UTF8
 
-        foreach ($doc in @($base, $orchWf)) {
-            $doc | Should Match "2 reprova[cç][oõ]es"
+        foreach ($doc in @($base, $orchWf, $orchAgent)) {
+            $doc | Should Match "5 reprova[cç][oõ]es"
+            $doc | Should Match "BLOCKED_ESCALATION"
             $doc | Should Match "escal"
+        }
+    }
+}
+
+Describe "Test-AiSquadPipelineContract" {
+    It "define core/templates/runtime.json valido com limites WIP, teto 5 e model inherit" {
+        $runtimePath = Join-Path $RepoRoot "core\templates\runtime.json"
+        $runtimePath | Should Exist
+
+        $rt = Get-Content -Path $runtimePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $rt.max_concurrent_agents | Should Be 10
+        $rt.wip_limits.worker | Should Be 3
+        $rt.wip_limits."qa-independent" | Should Be 2
+        $rt.wip_limits.reviewer | Should Be 2
+        $rt.max_consecutive_rejections | Should Be 5
+        $rt.board_source | Should Be "_specs/board.json"
+        $rt.worktree_root | Should Be ".worktrees"
+        $rt.gates.verify_ps1 | Should Be ".agents/scripts/verify.ps1"
+        $rt.gates.verify_sh | Should Be ".agents/scripts/verify.sh"
+
+        foreach ($role in @("orchestrator", "architect", "worker", "qa-independent", "reviewer")) {
+            $rt.roles.$role.model | Should Be "inherit"
+        }
+    }
+
+    It "define core/sub_agents/reviewer/AGENT.md com revisao de seguranca, falsos positivos e veredito por commit_sha" {
+        $reviewerPath = Join-Path $RepoRoot "core\sub_agents\reviewer\AGENT.md"
+        $reviewerPath | Should Exist
+
+        $reviewer = Get-Content -Path $reviewerPath -Raw -Encoding UTF8
+        $reviewer | Should Match "REVIEW_APPROVED"
+        $reviewer | Should Match "REVIEW_REJECTED"
+        $reviewer | Should Match "commit_sha"
+        $reviewer | Should Match "seguran[cç]a"
+        $reviewer | Should Match "falsos positivos"
+        $reviewer | Should Match "PROIBIDO"
+    }
+
+    It "mantem board.json retrocompativel e declara campos da Esteira AI Squad em taskTemplate" {
+        $boardPath = Join-Path $RepoRoot "core\templates\board.json"
+        $board = Get-Content -Path $boardPath -Raw -Encoding UTF8 | ConvertFrom-Json
+
+        $board.schemaVersion | Should Be 1
+        @($board.tasks).Count | Should Be 0
+        foreach ($field in @("state", "branch", "worktree", "commit_sha", "qa_status", "qa_sha", "review_status", "review_sha", "retry_count")) {
+            $board.taskTemplate.PSObject.Properties.Name -contains $field | Should Be $true
+        }
+    }
+
+    It "documenta maquina de estados AI Squad e invalidacao por commit_sha no orquestrador e GEMINI.base.md" {
+        $base = Get-Content -Path $GeminiBasePath -Raw -Encoding UTF8
+        $orchWf = Get-Content -Path $OrchestrateWorkflowPath -Raw -Encoding UTF8
+        $orchAgent = Get-Content -Path (Join-Path $RepoRoot "core\sub_agents\orchestrator\AGENT.md") -Raw -Encoding UTF8
+
+        foreach ($doc in @($base, $orchWf, $orchAgent)) {
+            foreach ($state in @("TODO", "REFINING", "IN_DEV", "DEV_READY", "IN_VALIDATION", "PR_READY", "BLOCKED_ESCALATION")) {
+                $doc | Should Match $state
+            }
+            $doc | Should Match "worker != qa-independent != reviewer"
+            $doc | Should Match "commit_sha"
+            $doc | Should Match "qa_status"
+            $doc | Should Match "qa_sha"
+            $doc | Should Match "review_status"
+            $doc | Should Match "review_sha"
+            $doc | Should Match "retry_count"
+            $doc | Should Match "reviewer"
+            $doc | Should Match "worktree"
+        }
+    }
+
+    It "cria, consulta status e remove git worktree via .agents/scripts/worktree.ps1" {
+        $wtPs1 = Join-Path $RepoRoot ".agents\scripts\worktree.ps1"
+        $wtSh = Join-Path $RepoRoot ".agents\scripts\worktree.sh"
+        $wtPs1 | Should Exist
+        $wtSh | Should Exist
+
+        $tmpRepo = Join-Path $env:TEMP ("harness-wt-test-" + [Guid]::NewGuid().ToString("N"))
+        New-Item -ItemType Directory -Path $tmpRepo -Force | Out-Null
+        Push-Location $tmpRepo
+        try {
+            git init -q
+            git config user.email "test@example.com"
+            git config user.name "Test User"
+            [System.IO.File]::WriteAllText((Join-Path $tmpRepo "README.md"), "# Temp`n", [System.Text.UTF8Encoding]::new($false))
+            git add README.md
+            git commit -q -m "init"
+
+            $createOut = (& $wtPs1 create "CARD-01" 2>&1) -join "`n"
+            $LASTEXITCODE | Should Be 0
+            (Join-Path $tmpRepo ".worktrees\CARD-01") | Should Exist
+            $createOut | Should Match "CARD-01"
+
+            $statusOut = (& $wtPs1 status "CARD-01" 2>&1) -join "`n"
+            $LASTEXITCODE | Should Be 0
+            $headSha = (git rev-parse HEAD).Trim()
+            $statusOut | Should Match $headSha
+            $statusOut | Should Match "squad/CARD-01"
+
+            & $wtPs1 remove "CARD-01" | Out-Null
+            $LASTEXITCODE | Should Be 0
+            (Join-Path $tmpRepo ".worktrees\CARD-01") | Should Not Exist
+        }
+        finally {
+            Pop-Location
+            if (Test-Path $tmpRepo) { Remove-Item -Path $tmpRepo -Recurse -Force -ErrorAction SilentlyContinue }
         }
     }
 }

@@ -1,6 +1,6 @@
 ﻿# ==============================================================================
 # Antigravity Harness Setup & Update (Windows / PowerShell 5.1+)
-# Configura ou atualiza o ambiente Antigravity (v4 Modular) no projeto-alvo.
+# Configura ou atualiza o ambiente Antigravity (v5 Modular) no projeto-alvo.
 # Uso:
 #   .\setup.ps1                                                     # modo interativo: pergunta qual stack usar
 #   .\setup.ps1 -Profile flutter      [-TargetDir <caminho>] [-WithOptionalMcps] [-InitApp]
@@ -37,7 +37,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-$HarnessVersion = "4.1.0"
+$HarnessVersion = "5.0.0"
 
 function Extract-YamlSectionBlock {
     param(
@@ -362,34 +362,53 @@ try {
         }
     }
 
-    # 5. Copiar Skills (core/skills + profiles/<perfil>/skills) preservando skills customizadas do usuário
-    Write-Host "🧠 Instalando skills ($ProfileName)..." -ForegroundColor Green
-    $SkillSources = @()
+    # 5. Copiar Skills Core -> .agents/skills/ e Skills de Stack -> .agents/skills_library/ (sob demanda)
+    Write-Host "🧠 Instalando skills core e biblioteca sob demanda ($ProfileName)..." -ForegroundColor Green
+    $SkillsLibraryDir = Join-Path $AgentsDir "skills_library"
+    New-Item -ItemType Directory -Path $SkillsLibraryDir -Force | Out-Null
+    $SkillsLibrary = @()
+
     $CoreSkillsDir = Join-Path $CoreDir "skills"
     if (Test-Path $CoreSkillsDir) {
-        $SkillSources += Get-ChildItem -Path $CoreSkillsDir -Directory
-    }
-    $ProfileSkillsDir = Join-Path $SelectedProfileDir "skills"
-    if (Test-Path $ProfileSkillsDir) {
-        $SkillSources += Get-ChildItem -Path $ProfileSkillsDir -Directory
-    }
-
-    foreach ($skillFolder in $SkillSources) {
-        $destSkill = Join-Path $SkillsDir $skillFolder.Name
-        if (Test-Path $destSkill) { Remove-Item -Path $destSkill -Recurse -Force }
-        Copy-Item -Path $skillFolder.FullName -Destination $destSkill -Recurse -Force
-        if ($ManagedSkills -notcontains $skillFolder.Name) {
-            $ManagedSkills += $skillFolder.Name
+        Get-ChildItem -Path $CoreSkillsDir -Directory | ForEach-Object {
+            $destSkill = Join-Path $SkillsDir $_.Name
+            if (Test-Path $destSkill) { Remove-Item -Path $destSkill -Recurse -Force }
+            Copy-Item -Path $_.FullName -Destination $destSkill -Recurse -Force
+            if ($ManagedSkills -notcontains $_.Name) {
+                $ManagedSkills += $_.Name
+            }
         }
     }
 
-    # Remover apenas skills antigas que pertenciam ao manifesto anterior e saíram do perfil
+    $ProfileSkillsDir = Join-Path $SelectedProfileDir "skills"
+    if (Test-Path $ProfileSkillsDir) {
+        Get-ChildItem -Path $ProfileSkillsDir -Directory | ForEach-Object {
+            $destLibSkill = Join-Path $SkillsLibraryDir $_.Name
+            if (Test-Path $destLibSkill) { Remove-Item -Path $destLibSkill -Recurse -Force }
+            Copy-Item -Path $_.FullName -Destination $destLibSkill -Recurse -Force
+            if ($SkillsLibrary -notcontains $_.Name) {
+                $SkillsLibrary += $_.Name
+            }
+        }
+    }
+
+    # Remover apenas skills antigas que pertenciam ao manifesto anterior e saíram do conjunto core
     if ($PreviousManifest -and $PreviousManifest.managedSkills) {
         foreach ($oldSkill in $PreviousManifest.managedSkills) {
             if ($ManagedSkills -notcontains $oldSkill) {
                 $oldPath = Join-Path $SkillsDir $oldSkill
                 if (Test-Path $oldPath) {
                     Remove-Item -Path $oldPath -Recurse -Force
+                }
+            }
+        }
+    }
+    if ($PreviousManifest -and $PreviousManifest.skillsLibrary) {
+        foreach ($oldLibSkill in $PreviousManifest.skillsLibrary) {
+            if ($SkillsLibrary -notcontains $oldLibSkill) {
+                $oldLibPath = Join-Path $SkillsLibraryDir $oldLibSkill
+                if (Test-Path $oldLibPath) {
+                    Remove-Item -Path $oldLibPath -Recurse -Force
                 }
             }
         }
@@ -518,6 +537,12 @@ workspaces:
     } else {
         "skills:`n" + (($SortedManagedSkills | ForEach-Object { "  - $_" }) -join "`n")
     }
+    $SortedSkillsLibrary = @($SkillsLibrary | Sort-Object)
+    $SkillsLibraryYamlSection = if ($SortedSkillsLibrary.Count -eq 0) {
+        "skills_library: []"
+    } else {
+        "skills_library:`n" + (($SortedSkillsLibrary | ForEach-Object { "  - $_" }) -join "`n")
+    }
 
     $HarnessYamlContent = @"
 version: "$HarnessVersion"
@@ -526,6 +551,7 @@ $WorkflowBlock
 $WorkspacesBlock
 $McpYamlSection
 $SkillsYamlSection
+$SkillsLibraryYamlSection
 "@
     Write-Utf8NoBom -Path $HarnessYamlPath -Content $HarnessYamlContent
     $ManagedFiles += @{ path = ".agents/harness.yaml"; sha256 = (Get-FileSha256 $HarnessYamlPath) }
@@ -549,7 +575,7 @@ $SkillsYamlSection
     if (Test-Path $ScriptsSourceDir) {
         $ScriptsDestDir = Join-Path $AgentsDir "scripts"
         New-Item -ItemType Directory -Path $ScriptsDestDir -Force | Out-Null
-        foreach ($scriptName in @("verify.ps1", "verify.sh")) {
+        foreach ($scriptName in @("verify.ps1", "verify.sh", "worktree.ps1", "worktree.sh")) {
             $scriptSrc = Join-Path $ScriptsSourceDir $scriptName
             if (Test-Path $scriptSrc) {
                 $scriptDest = Join-Path $ScriptsDestDir $scriptName
@@ -557,6 +583,26 @@ $SkillsYamlSection
                 $ManagedFiles += @{ path = ".agents/scripts/$scriptName"; sha256 = (Get-FileSha256 $scriptDest) }
             }
         }
+    }
+
+    $RuntimeTemplate = Join-Path $CoreDir "templates\runtime.json"
+    $TargetRuntime = Join-Path $AgentsDir "runtime.json"
+    if ((Test-Path $RuntimeTemplate) -and -not (Test-Path $TargetRuntime)) {
+        Copy-Item -Path $RuntimeTemplate -Destination $TargetRuntime -Force
+    }
+
+    # Garantir .worktrees/ no .gitignore (exceção pontual da Esteira AI Squad, sem alterar outras regras)
+    $TargetGitignore = Join-Path $TargetDir ".gitignore"
+    if (Test-Path $TargetGitignore) {
+        $giContent = [System.IO.File]::ReadAllText($TargetGitignore, $Utf8NoBom)
+        if ($giContent -notmatch '(?m)^\.worktrees/?\r?$') {
+            $prefix = if ($giContent.Length -gt 0 -and -not $giContent.EndsWith("`n")) { "`n" } else { "" }
+            $entry = "${prefix}# Esteira AI Squad (Git Worktrees)`n.worktrees/`n"
+            [System.IO.File]::WriteAllText($TargetGitignore, ($giContent + $entry), $Utf8NoBom)
+        }
+    }
+    else {
+        Write-Utf8NoBom -Path $TargetGitignore -Content "# Esteira AI Squad (Git Worktrees)`n.worktrees/`n"
     }
 
     $BoardTemplate = Join-Path $CoreDir "templates\board.json"
@@ -567,7 +613,7 @@ $SkillsYamlSection
 
     $LegacyTaskBoardMd = Join-Path $SpecsDir "task-board.md"
     if (Test-Path $LegacyTaskBoardMd) {
-        Write-Warning "Detectado '_specs/task-board.md' legado (preservado). A governança v4.1 usa '_specs/board.json'; recomenda-se arquivar o arquivo antigo para evitar ambiguidade."
+        Write-Warning "Detectado '_specs/task-board.md' legado (preservado). A governança v5 usa '_specs/board.json'; recomenda-se arquivar o arquivo antigo para evitar ambiguidade."
     }
 
     $BrainTemplate = Join-Path $CoreDir "templates\PROJECT_BRAIN.md"
@@ -649,10 +695,11 @@ $SkillsYamlSection
         optionalMcpsEnabled = [bool]$WithOptionalMcps
         managedFiles        = $ManagedFiles
         managedSkills       = $SortedManagedSkills
+        skillsLibrary       = $SortedSkillsLibrary
     }
     Write-Utf8NoBom -Path $ManifestPath -Content ($ManifestObj | ConvertTo-Json -Depth 6)
 
-    Write-Host "`n✅ Antigravity Harness v4 configurado com sucesso!" -ForegroundColor Cyan
+    Write-Host "`n✅ Antigravity Harness v5 configurado com sucesso!" -ForegroundColor Cyan
     Write-Host "   - Perfil ativo: $ProfileName" -ForegroundColor White
     Write-Host "   - Diretrizes:   $TargetGeminiFile" -ForegroundColor White
     Write-Host "   - Manifesto:    $ManifestPath" -ForegroundColor White

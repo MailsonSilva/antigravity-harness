@@ -82,14 +82,15 @@ Describe "Test-Harness2BridgeValidateCli" {
 }
 
 Describe "Test-ReactNativeProfileAndInteractiveSetup" {
-    It "instala perfil react-native (alias expo) com 9 skills e sem MCPs obrigatorios" {
+    It "instala perfil react-native (alias expo) com 4 skills core em .agents/skills e 5 em .agents/skills_library" {
         $tmpDir = Join-Path $env:TEMP ("harness-rn-test-" + [Guid]::NewGuid().ToString("N"))
         New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
         try {
             & $SetupScript -Profile expo -TargetDir $tmpDir | Out-Null
             $manifest = Get-Content -Path (Join-Path $tmpDir ".agents\.harness-manifest.json") -Raw -Encoding UTF8 | ConvertFrom-Json
             $manifest.profile | Should Be "react-native"
-            @($manifest.managedSkills).Count | Should Be 9
+            @($manifest.managedSkills).Count | Should Be 4
+            @($manifest.skillsLibrary).Count | Should Be 5
             (Get-Content -Path (Join-Path $tmpDir "GEMINI.md") -Raw -Encoding UTF8) | Should Match "Expo Router"
         }
         finally {
@@ -120,7 +121,7 @@ Describe "Test-AntigravityStandardRemodel" {
             & $SetupScript -Profile flutter -TargetDir $tmpDir | Out-Null
             (Join-Path $tmpDir ".agents\mcp_config.json") | Should Exist
             (Join-Path $tmpDir ".agents\mcp.json") | Should Exist
-            foreach ($agent in @("architect", "orchestrator", "worker", "qa-independent")) {
+            foreach ($agent in @("executive", "architect", "orchestrator", "frontend", "backend", "worker", "qa-independent", "reviewer", "security", "memory")) {
                 (Join-Path $tmpDir ".agents\sub_agents\$agent\AGENT.md") | Should Exist
             }
         }
