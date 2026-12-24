@@ -277,3 +277,21 @@ skills: []
         }
     }
 }
+
+Describe "Test-PowerShellScriptsEncodingAndParse" {
+    It "mantem UTF-8 BOM em setup.ps1 e verify.ps1 e zero erros de parse PS 5.1 nos scripts" {
+        foreach ($rel in @("setup.ps1", ".agents\scripts\verify.ps1")) {
+            $full = Join-Path $RepoRoot $rel
+            $bytes = [System.IO.File]::ReadAllBytes($full)
+            ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) | Should Be $true
+        }
+
+        $psScripts = Get-ChildItem -Path $RepoRoot -Filter "*.ps1" -Recurse | Where-Object { $_.FullName -notmatch '\\upstream\\|\\\.git\\' }
+        foreach ($script in $psScripts) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            $errors.Count | Should Be 0
+        }
+    }
+}

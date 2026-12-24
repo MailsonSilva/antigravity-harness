@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # Antigravity Harness - Verificação Unificada de Qualidade (Windows / Linux / macOS)
 # Executa Design System Gate, dart format, análise estática e suíte de testes (-j 1)
 # ==============================================================================
